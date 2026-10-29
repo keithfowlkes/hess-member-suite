@@ -125,21 +125,35 @@ export default function PasswordReset() {
       console.log('🔄 Starting password reset process...');
       console.log('Using token_hash:', tokenHash);
       
-      // For recovery tokens, use verifyOtp with the token_hash
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash!,
-        type: 'recovery'
-      });
+      // Reuse an existing session if the link was already used (e.g. a retry,
+      // or an email security scanner opened the link first). Otherwise verify.
+      const verifiedKey = `pw-reset-verified:${tokenHash}`;
+      const { data: existing } = await supabase.auth.getSession();
+      let hasSession = !!existing.session && sessionStorage.getItem(verifiedKey) === existing.session.user.id;
 
-      if (verifyError) {
-        console.error('❌ Token verification error:', verifyError);
-        toast({
-          title: "Invalid or expired token",
-          description: `Token verification failed: ${verifyError.message}`,
-          variant: "destructive"
+      if (!hasSession) {
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash!,
+          type: 'recovery'
         });
-        return;
+
+        if (!verifyError) {
+          const { data: v } = await supabase.auth.getSession();
+          if (v.session) sessionStorage.setItem(verifiedKey, v.session.user.id);
+          hasSession = true;
+        } else {
+          {
+            console.error('❌ Token verification error:', verifyError);
+            toast({
+              title: "This reset link has already been used or expired",
+              description: "Please request a new password reset link from the sign-in page and use only the most recent email.",
+              variant: "destructive"
+            });
+            return;
+          }
+        }
       }
+
 
       console.log('✅ Token verified successfully, updating password...');
 
