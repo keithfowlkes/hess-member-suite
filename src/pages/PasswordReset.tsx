@@ -127,8 +127,9 @@ export default function PasswordReset() {
       
       // Reuse an existing session if the link was already used (e.g. a retry,
       // or an email security scanner opened the link first). Otherwise verify.
+      const verifiedKey = `pw-reset-verified:${tokenHash}`;
       const { data: existing } = await supabase.auth.getSession();
-      let hasSession = !!existing.session;
+      let hasSession = !!existing.session && sessionStorage.getItem(verifiedKey) === existing.session.user.id;
 
       if (!hasSession) {
         const { error: verifyError } = await supabase.auth.verifyOtp({
@@ -136,7 +137,11 @@ export default function PasswordReset() {
           type: 'recovery'
         });
 
-        if (verifyError) {
+        if (!verifyError) {
+          const { data: v } = await supabase.auth.getSession();
+          if (v.session) sessionStorage.setItem(verifiedKey, v.session.user.id);
+          hasSession = true;
+        } else {
           // Check once more in case verification created a session anyway
           const { data: after } = await supabase.auth.getSession();
           hasSession = !!after.session;
