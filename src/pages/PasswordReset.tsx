@@ -142,10 +142,7 @@ export default function PasswordReset() {
           if (v.session) sessionStorage.setItem(verifiedKey, v.session.user.id);
           hasSession = true;
         } else {
-          // Check once more in case verification created a session anyway
-          const { data: after } = await supabase.auth.getSession();
-          hasSession = !!after.session;
-          if (!hasSession) {
+          {
             console.error('❌ Token verification error:', verifyError);
             toast({
               title: "This reset link has already been used or expired",
