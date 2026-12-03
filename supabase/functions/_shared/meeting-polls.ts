@@ -3,8 +3,8 @@ import { getServiceClient } from './auth.ts';
 import {
   getEmailDesignSettings,
   getEmailLogoUrl,
+  hexToRgba,
   replaceColorVariables,
-  wrapInStandardTemplate,
 } from './email-design.ts';
 
 export const PORTAL_URL = 'https://members.hessconsortium.app';
@@ -165,14 +165,76 @@ export function toBase64(text: string): string {
 
 interface Attachment { filename: string; content: string; contentType: string }
 
-let wrapperPromise: Promise<{ wrap: (body: string) => Promise<string> }> | null = null;
+let wrapperPromise: Promise<{ wrap: (body: string) => string }> | null = null;
 
 function getWrapper() {
   if (!wrapperPromise) {
     wrapperPromise = (async () => {
       const [settings, logoUrl] = await Promise.all([getEmailDesignSettings(), getEmailLogoUrl()]);
       return {
-        wrap: (body: string) => wrapInStandardTemplate(replaceColorVariables(body, settings), logoUrl),
+        wrap: (body: string) => {
+          const content = replaceColorVariables(body, settings);
+          const logo = logoUrl
+            ? `<img class="poll-email-logo" src="${logoUrl}" alt="HESS Consortium" width="150" style="width: 150px; max-width: 150px; height: auto; display: block; margin: 0 auto 10px;" border="0">`
+            : '';
+          const background = settings.background_image
+            ? `background-image: url('${settings.background_image}'); background-size: cover; background-position: center; background-color: ${settings.primary_color};`
+            : `background: ${settings.primary_color};`;
+
+          return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="x-apple-disable-message-reformatting">
+  <title>HESS Consortium meeting poll</title>
+  <style>
+    .poll-email-content p { margin: 0 0 10px; }
+    .poll-email-content h2 { font-size: 20px; line-height: 1.3; }
+    @media only screen and (max-width: 600px) {
+      .poll-email-shell { padding: 10px 6px !important; }
+      .poll-email-card { width: 100% !important; max-width: 100% !important; border-radius: 10px !important; }
+      .poll-email-header { padding: 18px 16px 8px !important; }
+      .poll-email-content { padding: 12px 16px 20px !important; font-size: 14px !important; line-height: 1.5 !important; }
+      .poll-email-content h2 { font-size: 18px !important; }
+      .poll-email-logo { width: 120px !important; max-width: 120px !important; }
+      .poll-email-button { display: block !important; padding: 11px 14px !important; text-align: center !important; }
+      .poll-email-options { padding-left: 20px !important; }
+      .poll-email-response-table { font-size: 12px !important; table-layout: fixed !important; }
+      .poll-email-response-table td { padding: 5px 4px !important; overflow-wrap: anywhere !important; }
+      .poll-email-footer { padding: 14px 16px !important; }
+    }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: Georgia, 'Times New Roman', serif; line-height: 1.5; ${background}">
+  <table class="poll-email-shell" role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width: 100%; padding: 28px 12px;">
+    <tr>
+      <td align="center" valign="top">
+        <table class="poll-email-card" role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width: 100%; max-width: 520px; background: ${settings.card_background}; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);">
+          <tr>
+            <td class="poll-email-header" style="padding: 24px 24px 10px; text-align: center;">
+              ${logo}
+              <div style="height: 2px; background: ${settings.accent_color}; margin: 10px auto 0; width: 80px;"></div>
+            </td>
+          </tr>
+          <tr>
+            <td class="poll-email-content" style="padding: 14px 24px 26px; color: ${settings.text_color}; font-size: 14px; line-height: 1.55; text-align: left; overflow-wrap: break-word;">
+              ${content}
+            </td>
+          </tr>
+          <tr>
+            <td class="poll-email-footer" style="background: ${hexToRgba(settings.accent_color, 0.2)}; padding: 18px 24px; border-top: 1px solid ${hexToRgba(settings.accent_color, 0.5)}; text-align: center;">
+              <p style="margin: 0; color: ${settings.primary_color}; font-size: 12px;">© ${new Date().getFullYear()} HESS Consortium</p>
+              <p style="margin: 5px 0 0; color: ${settings.primary_color}; font-size: 11px;">Sent from the HESS Consortium Member Portal</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+        },
       };
     })();
   }
@@ -225,8 +287,8 @@ export async function sendSequentially<T>(items: T[], send: (item: T) => Promise
 }
 
 function button(href: string, label: string): string {
-  return `<div style="margin: 30px 0; text-align: center;">
-    <a href="${href}" style="background-color: {{primary_color}}; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">${escapeHtml(label)}</a>
+  return `<div style="margin: 18px 0; text-align: center;">
+    <a class="poll-email-button" href="${href}" style="background-color: {{primary_color}}; color: #ffffff; padding: 11px 20px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold; font-size: 15px; line-height: 1.35;">${escapeHtml(label)}</a>
   </div>`;
 }
 
@@ -242,28 +304,28 @@ function detailsBox(poll: PollRow): string {
   if (poll.deadline && poll.status === 'open') {
     rows.push(`<p style="margin: 5px 0 0; font-size: 14px;"><strong>Please respond by:</strong> ${escapeHtml(formatDeadline(poll.deadline, poll.timezone))}</p>`);
   }
-  return `<div style="background-color: #f5f5f5; border-left: 4px solid {{primary_color}}; padding: 15px; margin: 15px 0; border-radius: 4px;">${rows.join('')}</div>`;
+  return `<div style="background-color: #f5f5f5; border-left: 3px solid {{primary_color}}; padding: 12px; margin: 12px 0; border-radius: 4px;">${rows.join('')}</div>`;
 }
 
 function optionList(poll: PollRow, options: OptionRow[]): string {
   const items = options
     .map((o) => `<li style="margin-bottom: 4px;">${escapeHtml(formatSlot(o.starts_at, o.ends_at, poll.timezone))}</li>`)
     .join('');
-  return `<p style="margin-bottom: 6px;"><strong>Proposed times</strong></p><ul style="padding-left: 20px; margin-top: 0;">${items}</ul>`;
+  return `<p style="margin-bottom: 6px;"><strong>Proposed times</strong></p><ul class="poll-email-options" style="padding-left: 20px; margin: 0 0 12px; line-height: 1.55;">${items}</ul>`;
 }
 
 const greeting = (invitee: { name: string | null }) =>
   `<p>Hello${invitee.name?.trim() ? ` ${escapeHtml(invitee.name.trim())}` : ''},</p>`;
 
 const personalLinkNote = (link: string) =>
-  `<p style="color: #666; font-size: 13px;">This link is personal to you, so please don't forward it. You can come back to it any time to change your answers.<br>If the button doesn't work, copy and paste this link into your browser:<br>${link}</p>`;
+  `<p style="color: #666; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; word-break: break-word;">This link is personal to you, so please don't forward it. You can come back to it any time to change your answers.<br>If the button doesn't work, copy and paste this link into your browser:<br>${link}</p>`;
 
 export function inviteEmail(poll: PollRow, options: OptionRow[], invitee: InviteeRow, message?: string | null) {
   const link = voteLink(invitee.token);
   return {
     subject: `${poll.organizer_name} invited you to pick a time: ${poll.title}`,
     bodyHtml: `
-      <h2 style="color: {{primary_color}}; margin-top: 0;">Help pick a meeting time</h2>
+      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">Help pick a meeting time</h2>
       ${greeting(invitee)}
       <p><strong>${escapeHtml(poll.organizer_name)}</strong> (${escapeHtml(poll.organizer_email)}) is planning <strong>${escapeHtml(poll.title)}</strong> and would like to know which times work for you.</p>
       ${message?.trim() ? `<p style="font-style: italic;">&ldquo;${escapeHtml(message.trim()).replace(/\n/g, '<br>')}&rdquo;</p>` : ''}
@@ -280,7 +342,7 @@ export function reminderEmail(poll: PollRow, options: OptionRow[], invitee: Invi
   return {
     subject: `Reminder: please pick a time for ${poll.title}`,
     bodyHtml: `
-      <h2 style="color: {{primary_color}}; margin-top: 0;">A quick reminder</h2>
+      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">A quick reminder</h2>
       ${greeting(invitee)}
       <p><strong>${escapeHtml(poll.organizer_name)}</strong> is still waiting for your availability for <strong>${escapeHtml(poll.title)}</strong>.</p>
       ${detailsBox(poll)}
@@ -296,7 +358,7 @@ export function personalLinkEmail(poll: PollRow, invitee: InviteeRow) {
   return {
     subject: `Your voting link for ${poll.title}`,
     bodyHtml: `
-      <h2 style="color: {{primary_color}}; margin-top: 0;">Your personal voting link</h2>
+      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">Your personal voting link</h2>
       ${greeting(invitee)}
       <p>Someone used this email address on the meeting poll <strong>${escapeHtml(poll.title)}</strong>, which already has an entry for you. Use your personal link below to see or change your answers.</p>
       ${button(link, 'Open my answers')}
@@ -315,16 +377,16 @@ export function responseAlertEmail(
   const labels: Record<string, string> = { yes: 'Yes', maybe: 'If need be', no: 'No' };
   const rows = options
     .map((o) => `<tr>
-        <td style="padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-size: 14px;">${escapeHtml(formatSlot(o.starts_at, o.ends_at, poll.timezone))}</td>
-        <td style="padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-size: 14px; font-weight: bold;">${labels[votes[o.id] ?? 'no']}</td>
+        <td style="padding: 6px 8px; border-bottom: 1px solid #e5e5e5; font-size: 13px;">${escapeHtml(formatSlot(o.starts_at, o.ends_at, poll.timezone))}</td>
+        <td style="padding: 6px 8px; border-bottom: 1px solid #e5e5e5; font-size: 13px; font-weight: bold;">${labels[votes[o.id] ?? 'no']}</td>
       </tr>`)
     .join('');
   return {
     subject: `${displayName(invitee)} ${isUpdate ? 'updated their answers' : 'responded'}: ${poll.title}`,
     bodyHtml: `
-      <h2 style="color: {{primary_color}}; margin-top: 0;">${isUpdate ? 'Updated response' : 'New response'}</h2>
+      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">${isUpdate ? 'Updated response' : 'New response'}</h2>
       <p><strong>${escapeHtml(displayName(invitee))}</strong> (${escapeHtml(invitee.email)}) ${isUpdate ? 'changed their answers' : 'answered'} for <strong>${escapeHtml(poll.title)}</strong>.</p>
-      <table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin: 15px 0;">${rows}</table>
+      <table class="poll-email-response-table" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin: 12px 0; table-layout: fixed;">${rows}</table>
       ${invitee.comment ? `<p><strong>Comment:</strong> ${escapeHtml(invitee.comment).replace(/\n/g, '<br>')}</p>` : ''}
       ${button(`${PORTAL_URL}/meeting-polls/${poll.id}`, 'View all responses')}
     `,
@@ -335,11 +397,11 @@ export function finalEmail(poll: PollRow, option: OptionRow, invitee: InviteeRow
   return {
     subject: `Meeting scheduled: ${poll.title}`,
     bodyHtml: `
-      <h2 style="color: {{primary_color}}; margin-top: 0;">The meeting time is set</h2>
+      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">The meeting time is set</h2>
       ${greeting(invitee)}
       <p><strong>${escapeHtml(poll.organizer_name)}</strong> has chosen the time for <strong>${escapeHtml(poll.title)}</strong>:</p>
-      <div style="background-color: #f5f5f5; border-left: 4px solid {{primary_color}}; padding: 15px; margin: 15px 0; border-radius: 4px;">
-        <p style="margin: 0; font-size: 17px; font-weight: bold;">${escapeHtml(formatSlot(option.starts_at, option.ends_at, poll.timezone))}</p>
+      <div style="background-color: #f5f5f5; border-left: 3px solid {{primary_color}}; padding: 12px; margin: 12px 0; border-radius: 4px;">
+        <p style="margin: 0; font-size: 16px; line-height: 1.4; font-weight: bold;">${escapeHtml(formatSlot(option.starts_at, option.ends_at, poll.timezone))}</p>
         ${poll.location ? `<p style="margin: 8px 0 0; font-size: 14px;"><strong>Where:</strong> ${escapeHtml(poll.location)}</p>` : ''}
         ${poll.description ? `<p style="margin: 8px 0 0; font-size: 14px;">${escapeHtml(poll.description).replace(/\n/g, '<br>')}</p>` : ''}
       </div>
@@ -358,7 +420,7 @@ export function cancelledEmail(poll: PollRow, invitee: InviteeRow) {
   return {
     subject: `Cancelled: ${poll.title}`,
     bodyHtml: `
-      <h2 style="color: {{primary_color}}; margin-top: 0;">This meeting poll was cancelled</h2>
+      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">This meeting poll was cancelled</h2>
       ${greeting(invitee)}
       <p><strong>${escapeHtml(poll.organizer_name)}</strong> has cancelled the meeting poll for <strong>${escapeHtml(poll.title)}</strong>. No further action is needed.</p>
       <p style="color: #666; font-size: 13px;">Questions? Contact ${escapeHtml(poll.organizer_name)} at <a href="mailto:${escapeHtml(poll.organizer_email)}" style="color: {{primary_color}};">${escapeHtml(poll.organizer_email)}</a>.</p>
