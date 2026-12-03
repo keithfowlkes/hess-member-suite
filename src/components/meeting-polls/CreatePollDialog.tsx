@@ -161,8 +161,8 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
               <Textarea id="poll-description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={2} placeholder="What the meeting is about" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="poll-location">Location or video link (optional)</Label>
-              <Input id="poll-location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={500} placeholder="Zoom, Teams, or a room" />
+              <Label htmlFor="poll-location">Location (optional)</Label>
+              <Input id="poll-location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={500} placeholder="Room, building, or address" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="poll-duration">Meeting length</Label>

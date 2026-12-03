@@ -26,6 +26,10 @@ const inviteeSchema = z.object({
 });
 
 const uuid = z.string().uuid();
+const zoomLink = z.string().trim().url().max(2000).refine(
+  (value) => new URL(value).protocol === 'https:',
+  'Zoom links must use HTTPS.',
+);
 
 const BodySchema = z.discriminatedUnion('action', [
   z.object({
@@ -51,7 +55,13 @@ const BodySchema = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('remind'), pollId: uuid, inviteeIds: z.array(uuid).max(200).optional() }),
   z.object({ action: z.literal('remove_invitee'), pollId: uuid, inviteeId: uuid }),
-  z.object({ action: z.literal('finalize'), pollId: uuid, optionId: uuid, notify: z.boolean().default(true) }),
+  z.object({
+    action: z.literal('finalize'),
+    pollId: uuid,
+    optionId: uuid,
+    notify: z.boolean().default(true),
+    zoomLink: zoomLink.optional().nullable(),
+  }),
   z.object({ action: z.literal('set_status'), pollId: uuid, status: z.enum(['open', 'closed']) }),
   z.object({ action: z.literal('cancel'), pollId: uuid, notify: z.boolean().default(true) }),
   z.object({ action: z.literal('delete'), pollId: uuid }),
@@ -238,10 +248,10 @@ Deno.serve(async (req) => {
       if (!option) return json({ error: 'That time is not part of this poll.' }, 400);
       const { error } = await db
         .from('meeting_polls')
-        .update({ status: 'closed', final_option_id: option.id })
+        .update({ status: 'closed', final_option_id: option.id, zoom_link: body.zoomLink || null })
         .eq('id', poll.id);
       if (error) throw error;
-      const finalPoll: PollRow = { ...poll, status: 'closed', final_option_id: option.id };
+      const finalPoll: PollRow = { ...poll, status: 'closed', final_option_id: option.id, zoom_link: body.zoomLink || null };
       const recipients = body.notify ? await loadInvitees() : [];
       inBackground(sendSequentially(recipients, async (invitee) => {
         const error = await sendPollEmail({ to: invitee.email, ...finalEmail(finalPoll, option, invitee) });

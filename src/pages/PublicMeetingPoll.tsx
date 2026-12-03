@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { CalendarCheck, CalendarClock, Check, CircleHelp, Clock, Loader2, MailCheck, MapPin, X } from 'lucide-react';
+import { CalendarCheck, CalendarClock, Check, CircleHelp, Clock, Loader2, MailCheck, MapPin, Video, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,7 @@ interface PollView {
     title: string;
     description: string | null;
     location: string | null;
+    zoomLink: string | null;
     durationMinutes: number;
     timezone: string;
     organizerName: string;
@@ -196,10 +197,15 @@ export default function PublicMeetingPoll() {
         <Card className="border-primary/30 bg-primary/5">
           <CardContent className="flex flex-wrap items-center gap-3 py-4">
             <CalendarCheck className="h-6 w-6 text-primary" />
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">The meeting is scheduled for</p>
               <p className="text-lg font-semibold">{formatSlot(finalOption.startsAt, finalOption.endsAt)}</p>
             </div>
+            {poll.zoomLink && (
+              <Button asChild size="sm" className="gap-2">
+                <a href={poll.zoomLink} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Join Zoom meeting</a>
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}

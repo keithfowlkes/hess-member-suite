@@ -1493,6 +1493,7 @@ export type Database = {
           timezone: string
           title: string
           updated_at: string
+          zoom_link: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1514,6 +1515,7 @@ export type Database = {
           timezone?: string
           title: string
           updated_at?: string
+          zoom_link?: string | null
         }
         Update: {
           allow_maybe?: boolean
@@ -1534,6 +1536,7 @@ export type Database = {
           timezone?: string
           title?: string
           updated_at?: string
+          zoom_link?: string | null
         }
         Relationships: [
           {

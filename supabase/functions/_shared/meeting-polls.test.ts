@@ -1,10 +1,11 @@
-import { assertEquals } from 'https://deno.land/std@0.190.0/testing/asserts.ts';
+import { assertEquals, assertStringIncludes } from 'https://deno.land/std@0.190.0/testing/asserts.ts';
 import type { InviteeRow, OptionRow, PollRow } from './meeting-polls.ts';
 
 Deno.env.set('SUPABASE_URL', 'http://localhost');
 Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'test-key');
 
 const {
+  buildIcs,
   cancelledEmail,
   finalEmail,
   inviteEmail,
@@ -21,6 +22,7 @@ const poll: PollRow = {
   title: 'Planning meeting',
   description: null,
   location: null,
+  zoom_link: null,
   duration_minutes: 30,
   timezone: 'America/New_York',
   allow_maybe: true,
@@ -63,4 +65,17 @@ Deno.test('every meeting poll notification replies to the poll organizer', () =>
   for (const message of messages) {
     assertEquals(message.replyTo, 'organizer@example.edu');
   }
+});
+
+Deno.test('the final email and calendar invitation include the Zoom link', () => {
+  const zoomLink = 'https://example.zoom.us/j/12345678901';
+  const scheduledPoll = { ...poll, zoom_link: zoomLink };
+  const message = finalEmail(scheduledPoll, option, invitee);
+
+  assertStringIncludes(message.bodyHtml, zoomLink);
+  assertStringIncludes(message.bodyHtml, 'Join Zoom meeting');
+
+  const calendar = buildIcs(scheduledPoll, option);
+  assertStringIncludes(calendar, 'LOCATION:https://example.zoom.us/j/12345678901');
+  assertStringIncludes(calendar, 'URL:https://example.zoom.us/j/12345678901');
 });

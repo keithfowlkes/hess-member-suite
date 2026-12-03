@@ -227,6 +227,7 @@ Deno.serve(async (req) => {
         title: poll.title,
         description: poll.description,
         location: poll.location,
+        zoomLink: poll.final_option_id ? poll.zoom_link : null,
         durationMinutes: poll.duration_minutes,
         timezone: poll.timezone,
         organizerName: poll.organizer_name,

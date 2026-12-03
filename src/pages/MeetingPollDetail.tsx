@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
   ArrowLeft, BellRing, CalendarCheck, CalendarClock, Clock, Copy, Loader2, Lock, LockOpen, MapPin,
-  Star, Trash2, UserPlus, XCircle, PencilLine,
+  Star, Trash2, UserPlus, XCircle, PencilLine, Video,
 } from 'lucide-react';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/AppSidebar';
@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -35,6 +36,15 @@ interface ConfirmState {
   afterwards?: () => void;
 }
 
+function isValidZoomLink(value: string) {
+  if (!value.trim()) return true;
+  try {
+    return new URL(value.trim()).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export default function MeetingPollDetail() {
   const { pollId } = useParams();
   const navigate = useNavigate();
@@ -44,6 +54,7 @@ export default function MeetingPollDetail() {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addText, setAddText] = useState('');
+  const [zoomLink, setZoomLink] = useState('');
 
   const options: PollOption[] = useMemo(
     () => (data?.options ?? []).map((o) => ({ id: o.id, startsAt: o.starts_at, endsAt: o.ends_at })),
@@ -179,10 +190,15 @@ export default function MeetingPollDetail() {
         <Card className="border-primary/30 bg-primary/5">
           <CardContent className="flex flex-wrap items-center gap-3 py-4">
             <CalendarCheck className="h-6 w-6 text-primary" />
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">Meeting scheduled for</p>
               <p className="text-lg font-semibold">{formatSlot(finalOption.startsAt, finalOption.endsAt)}</p>
             </div>
+            {poll.zoom_link && (
+              <Button asChild size="sm" className="gap-2">
+                <a href={poll.zoom_link} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Join Zoom meeting</a>
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
@@ -224,13 +240,16 @@ export default function MeetingPollDetail() {
                       size="sm"
                       variant={isBest ? 'default' : 'outline'}
                       disabled={action.isPending}
-                      onClick={() => setConfirm({
-                        title: 'Schedule the meeting for this time?',
-                        description: `${formatSlot(option.startsAt, option.endsAt)}. Voting will close and everyone on the poll will be emailed the final time with a calendar invite.`,
-                        actionLabel: 'Choose this time and email everyone',
-                        body: { action: 'finalize', optionId: option.id, notify: true },
-                        success: 'Meeting scheduled. Calendar invites are on their way.',
-                      })}
+                      onClick={() => {
+                        setZoomLink(poll.zoom_link ?? '');
+                        setConfirm({
+                          title: 'Schedule the meeting for this time?',
+                          description: `${formatSlot(option.startsAt, option.endsAt)}. Voting will close and everyone on the poll will be emailed the final time with a calendar invite.`,
+                          actionLabel: 'Choose this time and email everyone',
+                          body: { action: 'finalize', optionId: option.id, notify: true },
+                          success: 'Meeting scheduled. Calendar invites are on their way.',
+                        });
+                      }}
                     >
                       Choose this time
                     </Button>
@@ -385,12 +404,38 @@ export default function MeetingPollDetail() {
             <AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
             <AlertDialogDescription>{confirm?.description}</AlertDialogDescription>
           </AlertDialogHeader>
+          {confirm?.body.action === 'finalize' && (
+            <div className="space-y-2 text-left">
+              <Label htmlFor="final-zoom-link">Zoom link (optional)</Label>
+              <Input
+                id="final-zoom-link"
+                type="url"
+                inputMode="url"
+                value={zoomLink}
+                onChange={(event) => setZoomLink(event.target.value)}
+                maxLength={2000}
+                placeholder="https://your-institution.zoom.us/j/..."
+                aria-invalid={!isValidZoomLink(zoomLink)}
+              />
+              <p className={`text-xs ${isValidZoomLink(zoomLink) ? 'text-muted-foreground' : 'text-destructive'}`}>
+                {isValidZoomLink(zoomLink)
+                  ? 'Added to the confirmation email and calendar invitation. Must start with https://'
+                  : 'Enter a complete Zoom link starting with https://'}
+              </p>
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Go back</AlertDialogCancel>
             <AlertDialogAction
+              disabled={confirm?.body.action === 'finalize' && !isValidZoomLink(zoomLink)}
               className={confirm?.destructive ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : undefined}
               onClick={() => {
-                if (confirm) run(confirm.body, confirm.success, confirm.afterwards);
+                if (confirm) {
+                  const body = confirm.body.action === 'finalize'
+                    ? { ...confirm.body, zoomLink: zoomLink.trim() || null }
+                    : confirm.body;
+                  run(body, confirm.success, confirm.afterwards);
+                }
                 setConfirm(null);
               }}
             >
