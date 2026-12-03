@@ -73,6 +73,7 @@ Deno.test('the final email and calendar invitation include the meeting link', ()
   const message = finalEmail(scheduledPoll, option, invitee);
 
   assertStringIncludes(message.bodyHtml, zoomLink);
+  assertStringIncludes(message.bodyHtml, 'Meeting link or location:');
   assertStringIncludes(message.bodyHtml, 'Click here to start the meeting');
 
   const calendar = buildIcs(scheduledPoll, option);
