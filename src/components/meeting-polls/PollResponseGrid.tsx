@@ -5,9 +5,10 @@ import {
   type PollOption,
   type PollParticipant,
   RESPONSE_LABELS,
+  formatSlotShortDay,
+  formatSlotStart,
   type PollResponse,
 } from '@/lib/meetingPolls';
-import { format } from 'date-fns';
 
 interface PollResponseGridProps {
   options: PollOption[];
@@ -15,6 +16,7 @@ interface PollResponseGridProps {
   tallies: OptionTally[];
   bestIds?: string[];
   finalOptionId?: string | null;
+  timeZone?: string | null;
 }
 
 export function ResponseMark({ response, className }: { response: string | undefined; className?: string }) {
@@ -38,7 +40,7 @@ export function ResponseMark({ response, className }: { response: string | undef
 }
 
 /** Doodle-style table: one row per person, one column per proposed time. Scrolls sideways on small screens. */
-export function PollResponseGrid({ options, participants, tallies, bestIds = [], finalOptionId }: PollResponseGridProps) {
+export function PollResponseGrid({ options, participants, tallies, bestIds = [], finalOptionId, timeZone }: PollResponseGridProps) {
   if (participants.length === 0) {
     return <p className="text-sm text-muted-foreground">Nobody has answered yet.</p>;
   }
@@ -60,10 +62,10 @@ export function PollResponseGrid({ options, participants, tallies, bestIds = [],
                 >
                   <div className="flex items-center justify-center gap-1 whitespace-nowrap">
                     {highlighted && <Star className="h-3 w-3 text-primary" />}
-                    {format(new Date(option.startsAt), 'EEE, MMM d')}
+                    {formatSlotShortDay(option.startsAt, timeZone)}
                   </div>
                   <div className="whitespace-nowrap text-xs font-normal text-muted-foreground">
-                    {format(new Date(option.startsAt), 'h:mm a')}
+                    {formatSlotStart(option.startsAt, timeZone)}
                   </div>
                 </th>
               );

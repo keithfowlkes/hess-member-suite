@@ -9,6 +9,7 @@ export interface MeetingPollSummary {
   title: string;
   status: PollStatus;
   deadline: string | null;
+  timezone: string;
   created_at: string;
   final_option_id: string | null;
   meeting_poll_options: { id: string; starts_at: string; ends_at: string }[];
@@ -41,7 +42,7 @@ export function useMyMeetingPolls() {
       const { data, error } = await supabase
         .from('meeting_polls')
         .select(
-          'id, title, status, deadline, created_at, final_option_id, meeting_poll_options!meeting_poll_options_poll_id_fkey(id, starts_at, ends_at), meeting_poll_invitees(id, responded_at, source)',
+          'id, title, status, deadline, timezone, created_at, final_option_id, meeting_poll_options!meeting_poll_options_poll_id_fkey(id, starts_at, ends_at), meeting_poll_invitees(id, responded_at, source)',
         )
         .order('created_at', { ascending: false });
       if (error) throw error;

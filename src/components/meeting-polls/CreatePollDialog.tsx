@@ -11,7 +11,10 @@ import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useMeetingPollAction } from '@/hooks/useMeetingPolls';
-import { addProposedPollSlot, localTimeZone, parseInvitees, type ProposedPollSlot } from '@/lib/meetingPolls';
+import {
+  addProposedPollSlot, DEFAULT_POLL_TIME_ZONE, parseInvitees, rezoneProposedPollSlots, US_TIME_ZONES, zonedTimeToUtc,
+  type ProposedPollSlot,
+} from '@/lib/meetingPolls';
 
 interface CreatePollDialogProps {
   open: boolean;
@@ -22,6 +25,9 @@ interface CreatePollDialogProps {
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 const MAX_OPTIONS = 40;
 
+/** The slot's own date and clock time, for display, whatever zone the browser is in. */
+const slotWallTime = (key: string) => new Date(`${key}:00`);
+
 const startOfToday = () => {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -31,12 +37,12 @@ const startOfToday = () => {
 export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDialogProps) {
   const { toast } = useToast();
   const action = useMeetingPollAction();
-  const timeZone = localTimeZone();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [duration, setDuration] = useState(60);
+  const [timeZone, setTimeZone] = useState<string>(DEFAULT_POLL_TIME_ZONE);
   const [selectedDate, setSelectedDate] = useState<Date>();
   const [startTime, setStartTime] = useState('09:00');
   const [slots, setSlots] = useState<ProposedPollSlot[]>([]);
@@ -50,7 +56,7 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
   const slotsByDay = useMemo(() => {
     const groups = new Map<string, { key: string; start: Date }[]>();
     for (const slot of slots) {
-      const day = format(slot.start, 'EEE, MMM d, yyyy');
+      const day = format(slotWallTime(slot.key), 'EEE, MMM d, yyyy');
       groups.set(day, [...(groups.get(day) ?? []), slot]);
     }
     return [...groups.entries()];
@@ -59,7 +65,7 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
   const parsed = useMemo(() => parseInvitees(inviteesText), [inviteesText]);
 
   const reset = () => {
-    setTitle(''); setDescription(''); setLocation(''); setDuration(60);
+    setTitle(''); setDescription(''); setLocation(''); setDuration(60); setTimeZone(DEFAULT_POLL_TIME_ZONE);
     setSelectedDate(undefined); setStartTime('09:00'); setSlots([]);
     setInviteesText(''); setMessage(''); setDeadline('');
     setAllowMaybe(true); setHideResponses(false); setNotifyOnResponse(true);
@@ -83,8 +89,7 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
 
     let deadlineIso: string | null = null;
     if (deadline) {
-      const [y, m, d] = deadline.split('-').map(Number);
-      const end = new Date(y, m - 1, d, 23, 59, 0);
+      const end = zonedTimeToUtc(`${deadline}T23:59`, timeZone);
       if (end.getTime() < now) {
         toast({ title: 'Almost there', description: 'The response deadline must be today or later.', variant: 'destructive' });
         return;
@@ -166,8 +171,25 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
             <div>
               <h3 className="text-sm font-semibold">Proposed times</h3>
               <p className="text-xs text-muted-foreground">
-                Time zone: {timeZone}
+                Every time below is in the time zone you choose here, and is shown that way to everyone.
               </p>
+            </div>
+            <div className="max-w-xs space-y-2">
+              <Label htmlFor="poll-timezone">Time zone</Label>
+              <Select
+                value={timeZone}
+                onValueChange={(value) => {
+                  setTimeZone(value);
+                  setSlots((current) => rezoneProposedPollSlots(current, value));
+                }}
+              >
+                <SelectTrigger id="poll-timezone"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {US_TIME_ZONES.map((zone) => (
+                    <SelectItem key={zone.value} value={zone.value}>{zone.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-4 md:grid-cols-[auto_1fr]">
               <Calendar
@@ -196,7 +218,7 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
                       disabled={!selectedDate || !startTime || slots.length >= MAX_OPTIONS || slots.some((slot) => slot.key === `${format(selectedDate ?? new Date(), 'yyyy-MM-dd')}T${startTime}`)}
                       onClick={() => {
                         if (!selectedDate) return;
-                        setSlots((current) => addProposedPollSlot(current, selectedDate, startTime));
+                        setSlots((current) => addProposedPollSlot(current, selectedDate, startTime, timeZone));
                       }}>
                       <Plus className="h-4 w-4" /> Add time
                     </Button>
@@ -215,12 +237,12 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
                           <div className="mt-1 flex flex-wrap gap-1.5">
                             {daySlots.map((slot) => (
                               <span key={slot.key} className="inline-flex items-center gap-1 rounded-full border bg-muted/50 py-0.5 pl-2.5 pr-1 text-xs">
-                                {format(slot.start, 'h:mm a')}
+                                {format(slotWallTime(slot.key), 'h:mm a')}
                                 <Button
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  aria-label={`Remove ${day} ${format(slot.start, 'h:mm a')}`}
+                                  aria-label={`Remove ${day} ${format(slotWallTime(slot.key), 'h:mm a')}`}
                                   className="h-6 w-6 rounded-full"
                                   onClick={() => setSlots((current) => current.filter((s) => s.key !== slot.key))}
                                 >

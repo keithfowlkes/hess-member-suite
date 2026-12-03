@@ -10,6 +10,7 @@ const {
   finalEmail,
   inviteEmail,
   personalLinkEmail,
+  pollTimeZone,
   reminderEmail,
   responseAlertEmail,
 } = await import('./meeting-polls.ts');
@@ -80,4 +81,25 @@ Deno.test('the final email and calendar invitation include the meeting link', ()
   assertStringIncludes(calendar, 'DESCRIPTION:Start the meeting: https://example.zoom.us/j/12345678901');
   assertStringIncludes(calendar, 'LOCATION:https://example.zoom.us/j/12345678901');
   assertStringIncludes(calendar, 'URL:https://example.zoom.us/j/12345678901');
+});
+
+Deno.test('the calendar invitation and emails carry the poll\'s U.S. time zone', () => {
+  const eastern = buildIcs(poll, option);
+  assertStringIncludes(eastern, 'TZID:America/New_York');
+  assertStringIncludes(eastern, 'DTSTART;TZID=America/New_York:20270112T140000');
+  assertStringIncludes(eastern, 'DTEND;TZID=America/New_York:20270112T143000');
+
+  const pacific = buildIcs({ ...poll, timezone: 'America/Los_Angeles' }, option);
+  assertStringIncludes(pacific, 'DTSTART;TZID=America/Los_Angeles:20270112T110000');
+  assertStringIncludes(pacific, 'TZNAME:PST');
+
+  const message = finalEmail(poll, option, invitee);
+  assertStringIncludes(message.bodyHtml, '2:00 PM – 2:30 PM EST');
+  assertStringIncludes(inviteEmail(poll, [option], invitee).bodyHtml, 'Eastern Time (ET)');
+});
+
+Deno.test('a new poll falls back to Eastern unless a U.S. time zone is chosen', () => {
+  assertEquals(pollTimeZone(undefined), 'America/New_York');
+  assertEquals(pollTimeZone('Europe/Paris'), 'America/New_York');
+  assertEquals(pollTimeZone('America/Chicago'), 'America/Chicago');
 });

@@ -64,6 +64,29 @@ export function newToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The U.S. time zones an organizer can choose. Offsets are minutes from UTC; `dst` is null where clocks never change. */
+export const US_TIME_ZONES: Record<string, { label: string; std: number; dst: number | null; stdName: string; dstName: string }> = {
+  'America/New_York': { label: 'Eastern Time (ET)', std: -300, dst: -240, stdName: 'EST', dstName: 'EDT' },
+  'America/Chicago': { label: 'Central Time (CT)', std: -360, dst: -300, stdName: 'CST', dstName: 'CDT' },
+  'America/Denver': { label: 'Mountain Time (MT)', std: -420, dst: -360, stdName: 'MST', dstName: 'MDT' },
+  'America/Phoenix': { label: 'Arizona (MST, no daylight saving)', std: -420, dst: null, stdName: 'MST', dstName: 'MST' },
+  'America/Los_Angeles': { label: 'Pacific Time (PT)', std: -480, dst: -420, stdName: 'PST', dstName: 'PDT' },
+  'America/Anchorage': { label: 'Alaska Time (AKT)', std: -540, dst: -480, stdName: 'AKST', dstName: 'AKDT' },
+  'Pacific/Honolulu': { label: 'Hawaii Time (HST)', std: -600, dst: null, stdName: 'HST', dstName: 'HST' },
+};
+
+export const DEFAULT_TIME_ZONE = 'America/New_York';
+
+/** New polls accept only a U.S. time zone; anything else becomes Eastern. */
+export function pollTimeZone(timeZone: string | null | undefined): string {
+  return timeZone && US_TIME_ZONES[timeZone] ? timeZone : DEFAULT_TIME_ZONE;
+}
+
+export function timeZoneLabel(timeZone: string | null | undefined): string {
+  const zone = safeTimeZone(timeZone);
+  return US_TIME_ZONES[zone]?.label ?? zone;
+}
+
 export function safeTimeZone(timeZone: string | null | undefined): string {
   try {
     if (timeZone) {
@@ -114,6 +137,43 @@ function icsDate(iso: string): string {
   return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
 
+/** "20270112T140000": the clock reading in that time zone, as calendar files write it. */
+function icsLocalDate(iso: string, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  return `${get('year')}${get('month')}${get('day')}T${get('hour')}${get('minute')}${get('second')}`;
+}
+
+function icsOffset(minutes: number): string {
+  const abs = Math.abs(minutes);
+  return `${minutes < 0 ? '-' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}${String(abs % 60).padStart(2, '0')}`;
+}
+
+/** The time zone definition calendar apps need to read times written with TZID. */
+function icsTimeZone(timeZone: string): string[] {
+  const zone = US_TIME_ZONES[timeZone];
+  if (zone.dst === null) {
+    return [
+      'BEGIN:VTIMEZONE', `TZID:${timeZone}`,
+      'BEGIN:STANDARD', 'DTSTART:19700101T000000',
+      `TZOFFSETFROM:${icsOffset(zone.std)}`, `TZOFFSETTO:${icsOffset(zone.std)}`, `TZNAME:${zone.stdName}`,
+      'END:STANDARD', 'END:VTIMEZONE',
+    ];
+  }
+  return [
+    'BEGIN:VTIMEZONE', `TZID:${timeZone}`,
+    'BEGIN:DAYLIGHT', 'DTSTART:19700308T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU',
+    `TZOFFSETFROM:${icsOffset(zone.std)}`, `TZOFFSETTO:${icsOffset(zone.dst)}`, `TZNAME:${zone.dstName}`,
+    'END:DAYLIGHT',
+    'BEGIN:STANDARD', 'DTSTART:19701101T020000', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU',
+    `TZOFFSETFROM:${icsOffset(zone.dst)}`, `TZOFFSETTO:${icsOffset(zone.std)}`, `TZNAME:${zone.stdName}`,
+    'END:STANDARD', 'END:VTIMEZONE',
+  ];
+}
+
 function icsText(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
@@ -134,10 +194,13 @@ function foldLine(line: string): string {
 }
 
 export function buildIcs(poll: PollRow, option: OptionRow): string {
+  const timeZone = safeTimeZone(poll.timezone);
+  const zoned = Boolean(US_TIME_ZONES[timeZone]);
   const description = [
     poll.description,
     poll.location && poll.zoom_link ? `Location: ${poll.location}` : null,
     poll.zoom_link ? `Start the meeting: ${poll.zoom_link}` : null,
+    `Time: ${formatSlot(option.starts_at, option.ends_at, timeZone)} (${timeZoneLabel(timeZone)})`,
   ].filter(Boolean).join('\n');
   const lines = [
     'BEGIN:VCALENDAR',
@@ -145,11 +208,12 @@ export function buildIcs(poll: PollRow, option: OptionRow): string {
     'PRODID:-//HESS Consortium//Meeting Polls//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
+    ...(zoned ? icsTimeZone(timeZone) : []),
     'BEGIN:VEVENT',
     `UID:meeting-poll-${poll.id}@members.hessconsortium.app`,
     `DTSTAMP:${icsDate(new Date().toISOString())}`,
-    `DTSTART:${icsDate(option.starts_at)}`,
-    `DTEND:${icsDate(option.ends_at)}`,
+    zoned ? `DTSTART;TZID=${timeZone}:${icsLocalDate(option.starts_at, timeZone)}` : `DTSTART:${icsDate(option.starts_at)}`,
+    zoned ? `DTEND;TZID=${timeZone}:${icsLocalDate(option.ends_at, timeZone)}` : `DTEND:${icsDate(option.ends_at)}`,
     `SUMMARY:${icsText(poll.title)}`,
     ...(description ? [`DESCRIPTION:${icsText(description)}`] : []),
     ...(poll.zoom_link || poll.location ? [`LOCATION:${icsText(poll.zoom_link || poll.location!)}`] : []),
@@ -307,6 +371,7 @@ function detailsBox(poll: PollRow): string {
     rows.push(`<p style="margin: 0 0 8px;">${escapeHtml(poll.description).replace(/\n/g, '<br>')}</p>`);
   }
   rows.push(`<p style="margin: 0; font-size: 14px;"><strong>Length:</strong> ${poll.duration_minutes} minutes</p>`);
+  rows.push(`<p style="margin: 5px 0 0; font-size: 14px;"><strong>Time zone:</strong> ${escapeHtml(timeZoneLabel(poll.timezone))}</p>`);
   if (poll.location) {
     rows.push(`<p style="margin: 5px 0 0; font-size: 14px;"><strong>Where:</strong> ${escapeHtml(poll.location)}</p>`);
   }

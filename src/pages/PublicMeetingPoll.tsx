@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import { CalendarCheck, CalendarClock, Check, CircleHelp, Clock, Loader2, MailCheck, MapPin, Video, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +15,7 @@ import { readFunctionError } from '@/hooks/useMeetingPolls';
 import { PollResponseGrid } from '@/components/meeting-polls/PollResponseGrid';
 import { cn } from '@/lib/utils';
 import {
-  bestOptionIds, formatSlot, formatSlotDay, formatSlotTime, localTimeZone, tallyVotes,
+  bestOptionIds, formatPollDate, formatSlot, formatSlotDay, formatSlotTime, pollTimeZoneLabel, tallyVotes,
   RESPONSE_LABELS, type PollOption, type PollParticipant, type PollResponse, type PollStatus,
 } from '@/lib/meetingPolls';
 
@@ -188,7 +187,7 @@ export default function PublicMeetingPoll() {
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4" /> {poll.durationMinutes} minutes</span>
             {poll.location && <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4" /> {poll.location}</span>}
-            {poll.deadline && <span className="inline-flex items-center gap-1.5"><CalendarClock className="h-4 w-4" /> Respond by {format(new Date(poll.deadline), 'MMM d, yyyy')}</span>}
+            {poll.deadline && <span className="inline-flex items-center gap-1.5"><CalendarClock className="h-4 w-4" /> Respond by {formatPollDate(poll.deadline, poll.timezone)}</span>}
           </div>
         </CardContent>
       </Card>
@@ -199,7 +198,7 @@ export default function PublicMeetingPoll() {
             <CalendarCheck className="h-6 w-6 text-primary" />
             <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">The meeting is scheduled for</p>
-              <p className="text-lg font-semibold">{formatSlot(finalOption.startsAt, finalOption.endsAt)}</p>
+              <p className="text-lg font-semibold">{formatSlot(finalOption.startsAt, finalOption.endsAt, poll.timezone)}</p>
             </div>
             {poll.zoomLink && (
               <Button asChild size="sm" className="gap-2">
@@ -228,7 +227,7 @@ export default function PublicMeetingPoll() {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">{data.me?.respondedAt ? 'Change your answers' : 'When are you available?'}</CardTitle>
-            <CardDescription>Times are shown in your time zone ({localTimeZone()}).</CardDescription>
+            <CardDescription>All times are shown in {pollTimeZoneLabel(poll.timezone)}.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -259,10 +258,10 @@ export default function PublicMeetingPoll() {
                   return (
                     <div key={option.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background p-3">
                       <div>
-                        <p className="font-medium">{formatSlotDay(option.startsAt)}</p>
-                        <p className="text-sm text-muted-foreground">{formatSlotTime(option.startsAt, option.endsAt)}</p>
+                        <p className="font-medium">{formatSlotDay(option.startsAt, poll.timezone)}</p>
+                        <p className="text-sm text-muted-foreground">{formatSlotTime(option.startsAt, option.endsAt, poll.timezone)}</p>
                       </div>
-                      <div role="radiogroup" aria-label={formatSlot(option.startsAt, option.endsAt)} className="flex gap-1.5">
+                      <div role="radiogroup" aria-label={formatSlot(option.startsAt, option.endsAt, poll.timezone)} className="flex gap-1.5">
                         {CHOICES.filter((c) => poll.allowMaybe || c.value !== 'maybe').map(({ value, icon: Icon }) => (
                           <button
                             key={value}
@@ -312,7 +311,7 @@ export default function PublicMeetingPoll() {
           </CardHeader>
           {!poll.hideResponses && (
             <CardContent>
-              <PollResponseGrid options={options} participants={data.participants} tallies={tallies} bestIds={bestIds} finalOptionId={poll.finalOptionId} />
+              <PollResponseGrid options={options} participants={data.participants} tallies={tallies} bestIds={bestIds} finalOptionId={poll.finalOptionId} timeZone={poll.timezone} />
             </CardContent>
           )}
         </Card>

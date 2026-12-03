@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
   ArrowLeft, BellRing, CalendarCheck, CalendarClock, Clock, Copy, Loader2, Lock, LockOpen, MapPin,
-  Star, Trash2, UserPlus, XCircle, PencilLine, Video,
+  Star, Trash2, UserPlus, XCircle, PencilLine, Video, Globe,
 } from 'lucide-react';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/AppSidebar';
@@ -22,7 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useMeetingPoll, useMeetingPollAction } from '@/hooks/useMeetingPolls';
 import { PollResponseGrid } from '@/components/meeting-polls/PollResponseGrid';
 import {
-  bestOptionIds, formatSlot, formatSlotDay, formatSlotTime, parseInvitees, tallyVotes,
+  bestOptionIds, formatPollDate, formatSlot, formatSlotDay, formatSlotTime, parseInvitees, pollTimeZoneLabel, tallyVotes,
   type PollOption, type PollParticipant,
 } from '@/lib/meetingPolls';
 
@@ -167,8 +167,9 @@ export default function MeetingPollDetail() {
           {poll.description && <p className="mt-2 whitespace-pre-line text-muted-foreground">{poll.description}</p>}
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4" /> {poll.duration_minutes} minutes</span>
+            <span className="inline-flex items-center gap-1.5"><Globe className="h-4 w-4" /> {pollTimeZoneLabel(poll.timezone)}</span>
             {poll.location && <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4" /> {poll.location}</span>}
-            {poll.deadline && <span className="inline-flex items-center gap-1.5"><CalendarClock className="h-4 w-4" /> Respond by {format(new Date(poll.deadline), 'MMM d, yyyy')}</span>}
+            {poll.deadline && <span className="inline-flex items-center gap-1.5"><CalendarClock className="h-4 w-4" /> Respond by {formatPollDate(poll.deadline, poll.timezone)}</span>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -192,7 +193,7 @@ export default function MeetingPollDetail() {
             <CalendarCheck className="h-6 w-6 text-primary" />
             <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">Meeting scheduled for</p>
-              <p className="text-lg font-semibold">{formatSlot(finalOption.startsAt, finalOption.endsAt)}</p>
+              <p className="text-lg font-semibold">{formatSlot(finalOption.startsAt, finalOption.endsAt, poll.timezone)}</p>
             </div>
             {poll.zoom_link && (
               <Button asChild size="sm" className="gap-2">
@@ -223,11 +224,11 @@ export default function MeetingPollDetail() {
               >
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 font-medium">
-                    {formatSlotDay(option.startsAt)}
+                    {formatSlotDay(option.startsAt, poll.timezone)}
                     {isBest && <Badge variant="outline" className="gap-1"><Star className="h-3 w-3" /> Best so far</Badge>}
                     {isFinal && <Badge className="gap-1"><CalendarCheck className="h-3 w-3" /> Chosen</Badge>}
                   </p>
-                  <p className="text-sm text-muted-foreground">{formatSlotTime(option.startsAt, option.endsAt)}</p>
+                  <p className="text-sm text-muted-foreground">{formatSlotTime(option.startsAt, option.endsAt, poll.timezone)}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                   <p className="text-sm">
@@ -244,7 +245,7 @@ export default function MeetingPollDetail() {
                         setZoomLink(poll.zoom_link ?? '');
                         setConfirm({
                           title: 'Schedule the meeting for this time?',
-                          description: `${formatSlot(option.startsAt, option.endsAt)}. Voting will close and everyone on the poll will be emailed the final time with a calendar invite.`,
+                          description: `${formatSlot(option.startsAt, option.endsAt, poll.timezone)}. Voting will close and everyone on the poll will be emailed the final time with a calendar invite.`,
                           actionLabel: 'Choose this time and email everyone',
                           body: { action: 'finalize', optionId: option.id, notify: true },
                           success: 'Meeting scheduled. Calendar invites are on their way.',
@@ -267,7 +268,7 @@ export default function MeetingPollDetail() {
           <CardDescription>Times are shown in your time zone.</CardDescription>
         </CardHeader>
         <CardContent>
-          <PollResponseGrid options={options} participants={participants} tallies={tallies} bestIds={bestIds} finalOptionId={poll.final_option_id} />
+          <PollResponseGrid options={options} participants={participants} tallies={tallies} bestIds={bestIds} finalOptionId={poll.final_option_id} timeZone={poll.timezone} />
           {invitees.some((i) => i.comment) && (
             <div className="mt-4 space-y-2">
               <h3 className="text-sm font-semibold">Comments</h3>

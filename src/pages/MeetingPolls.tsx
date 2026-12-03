@@ -88,7 +88,7 @@ export default function MeetingPolls() {
                           {finalOption ? (
                             <div className="flex items-center gap-2 text-foreground">
                               <CalendarCheck className="h-4 w-4 shrink-0 text-primary" />
-                              <span>{formatSlot(finalOption.starts_at, finalOption.ends_at)}</span>
+                              <span>{formatSlot(finalOption.starts_at, finalOption.ends_at, poll.timezone)}</span>
                             </div>
                           ) : (
                             <div className="flex items-center gap-2">
