@@ -406,7 +406,7 @@ export default function MeetingPollDetail() {
           </AlertDialogHeader>
           {confirm?.body.action === 'finalize' && (
             <div className="space-y-2 text-left">
-              <Label htmlFor="final-zoom-link">Zoom link (optional)</Label>
+              <Label htmlFor="final-zoom-link">Meeting link (optional)</Label>
               <Input
                 id="final-zoom-link"
                 type="url"
