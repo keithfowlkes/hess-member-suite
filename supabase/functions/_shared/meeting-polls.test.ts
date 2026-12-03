@@ -67,15 +67,16 @@ Deno.test('every meeting poll notification replies to the poll organizer', () =>
   }
 });
 
-Deno.test('the final email and calendar invitation include the Zoom link', () => {
+Deno.test('the final email and calendar invitation include the meeting link', () => {
   const zoomLink = 'https://example.zoom.us/j/12345678901';
   const scheduledPoll = { ...poll, zoom_link: zoomLink };
   const message = finalEmail(scheduledPoll, option, invitee);
 
   assertStringIncludes(message.bodyHtml, zoomLink);
-  assertStringIncludes(message.bodyHtml, 'Join Zoom meeting');
+  assertStringIncludes(message.bodyHtml, 'Click here to start the meeting');
 
   const calendar = buildIcs(scheduledPoll, option);
+  assertStringIncludes(calendar, 'DESCRIPTION:Start the meeting: https://example.zoom.us/j/12345678901');
   assertStringIncludes(calendar, 'LOCATION:https://example.zoom.us/j/12345678901');
   assertStringIncludes(calendar, 'URL:https://example.zoom.us/j/12345678901');
 });

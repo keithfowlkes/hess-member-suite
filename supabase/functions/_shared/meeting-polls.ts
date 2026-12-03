@@ -137,7 +137,7 @@ export function buildIcs(poll: PollRow, option: OptionRow): string {
   const description = [
     poll.description,
     poll.location && poll.zoom_link ? `Location: ${poll.location}` : null,
-    poll.zoom_link ? `Join Zoom meeting: ${poll.zoom_link}` : null,
+    poll.zoom_link ? `Start the meeting: ${poll.zoom_link}` : null,
   ].filter(Boolean).join('\n');
   const lines = [
     'BEGIN:VCALENDAR',
@@ -418,7 +418,7 @@ export function finalEmail(poll: PollRow, option: OptionRow, invitee: InviteeRow
         <p style="margin: 0; font-size: 16px; line-height: 1.4; font-weight: bold;">${escapeHtml(formatSlot(option.starts_at, option.ends_at, poll.timezone))}</p>
         ${poll.location ? `<p style="margin: 8px 0 0; font-size: 14px;"><strong>Where:</strong> ${escapeHtml(poll.location)}</p>` : ''}
         ${poll.description ? `<p style="margin: 8px 0 0; font-size: 14px;">${escapeHtml(poll.description).replace(/\n/g, '<br>')}</p>` : ''}
-        ${poll.zoom_link ? `<p style="margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere;"><strong>Zoom:</strong> <a href="${escapeHtml(poll.zoom_link)}" style="color: {{primary_color}};">Join Zoom meeting</a><br><span style="font-size: 12px; color: #666;">${escapeHtml(poll.zoom_link)}</span></p>` : ''}
+        ${poll.zoom_link ? `<p style="margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere;"><strong>Meeting link:</strong> <a href="${escapeHtml(poll.zoom_link)}" style="color: {{primary_color}};">Click here to start the meeting</a><br><span style="font-size: 12px; color: #666;">${escapeHtml(poll.zoom_link)}</span></p>` : ''}
       </div>
       <p>Open the attached calendar file to add this meeting to Outlook, Google Calendar or Apple Calendar.</p>
       <p style="color: #666; font-size: 13px;">Questions? Reply to ${escapeHtml(poll.organizer_name)} at <a href="mailto:${escapeHtml(poll.organizer_email)}" style="color: {{primary_color}};">${escapeHtml(poll.organizer_email)}</a>.</p>
