@@ -116,7 +116,7 @@ export default function MeetingPollDetail() {
   const finalOption = options.find((o) => o.id === poll.final_option_id);
   const guests = invitees.filter((i) => i.source !== 'organizer');
   const waiting = guests.filter((i) => !i.responded_at);
-  const shareLink = `${window.location.origin}/public/poll/${poll.share_token}`;
+  const shareLink = `https://members.hessconsortium.app/public/poll/${poll.share_token}`;
   const addParsed = parseInvitees(addText);
 
   const copyLink = async () => {
