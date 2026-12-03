@@ -3,6 +3,21 @@ import { format } from 'date-fns';
 export type PollResponse = 'yes' | 'maybe' | 'no';
 export type PollStatus = 'open' | 'closed' | 'cancelled';
 
+export interface ProposedPollSlot {
+  key: string;
+  start: Date;
+}
+
+/** Adds only this date/time, without changing options already added on other days. */
+export function addProposedPollSlot(slots: ProposedPollSlot[], day: Date, time: string): ProposedPollSlot[] {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return slots;
+  const [hour, minute] = time.split(':').map(Number);
+  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
+  const key = `${format(day, 'yyyy-MM-dd')}T${time}`;
+  if (slots.some((slot) => slot.key === key)) return slots;
+  return [...slots, { key, start }].sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
 export interface PollOption {
   id: string;
   startsAt: string;

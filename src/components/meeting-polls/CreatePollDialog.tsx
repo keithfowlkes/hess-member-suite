@@ -11,7 +11,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useMeetingPollAction } from '@/hooks/useMeetingPolls';
-import { localTimeZone, parseInvitees } from '@/lib/meetingPolls';
+import { addProposedPollSlot, localTimeZone, parseInvitees, type ProposedPollSlot } from '@/lib/meetingPolls';
 
 interface CreatePollDialogProps {
   open: boolean;
@@ -37,30 +37,15 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [duration, setDuration] = useState(60);
-  const [dates, setDates] = useState<Date[]>([]);
-  const [times, setTimes] = useState<string[]>(['09:00']);
-  const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const [selectedDate, setSelectedDate] = useState<Date>();
+  const [startTime, setStartTime] = useState('09:00');
+  const [slots, setSlots] = useState<ProposedPollSlot[]>([]);
   const [inviteesText, setInviteesText] = useState('');
   const [message, setMessage] = useState('');
   const [deadline, setDeadline] = useState('');
   const [allowMaybe, setAllowMaybe] = useState(true);
   const [hideResponses, setHideResponses] = useState(false);
   const [notifyOnResponse, setNotifyOnResponse] = useState(true);
-
-  // Every chosen day gets every chosen start time; single slots can then be removed.
-  const slots = useMemo(() => {
-    const validTimes = [...new Set(times.filter((t) => /^\d{2}:\d{2}$/.test(t)))].sort();
-    const out: { key: string; start: Date }[] = [];
-    for (const day of [...dates].sort((a, b) => a.getTime() - b.getTime())) {
-      for (const time of validTimes) {
-        const [h, m] = time.split(':').map(Number);
-        const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m);
-        const key = `${format(day, 'yyyy-MM-dd')}T${time}`;
-        if (!removed.has(key)) out.push({ key, start });
-      }
-    }
-    return out;
-  }, [dates, times, removed]);
 
   const slotsByDay = useMemo(() => {
     const groups = new Map<string, { key: string; start: Date }[]>();
@@ -75,7 +60,7 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
 
   const reset = () => {
     setTitle(''); setDescription(''); setLocation(''); setDuration(60);
-    setDates([]); setTimes(['09:00']); setRemoved(new Set());
+    setSelectedDate(undefined); setStartTime('09:00'); setSlots([]);
     setInviteesText(''); setMessage(''); setDeadline('');
     setAllowMaybe(true); setHideResponses(false); setNotifyOnResponse(true);
   };
@@ -181,38 +166,38 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
             <div>
               <h3 className="text-sm font-semibold">Proposed times</h3>
               <p className="text-xs text-muted-foreground">
-                Pick the days, then the start times. Times are in your time zone ({timeZone}); invitees see them in their own.
+                Time zone: {timeZone}
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-[auto_1fr]">
               <Calendar
-                mode="multiple"
-                selected={dates}
-                onSelect={(selected) => setDates(selected ?? [])}
+                mode="single"
+                selected={selectedDate}
+                onSelect={setSelectedDate}
                 disabled={{ before: startOfToday() }}
                 className="pointer-events-auto mx-auto rounded-md border"
               />
               <div className="min-w-0 space-y-4">
                 <div className="space-y-2">
-                  <Label>Start times</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {times.map((time, index) => (
-                      <div key={index} className="flex items-center gap-1">
-                        <Input
-                          type="time"
-                          aria-label={`Start time ${index + 1}`}
-                          value={time}
-                          onChange={(e) => setTimes(times.map((t, i) => (i === index ? e.target.value : t)))}
-                          className="w-32"
-                        />
-                        {times.length > 1 && (
-                          <Button type="button" variant="ghost" size="icon" aria-label={`Remove start time ${index + 1}`} onClick={() => setTimes(times.filter((_, i) => i !== index))}>
-                            <X className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                    <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => setTimes([...times, '13:00'])}>
+                  <p className="text-sm font-medium">
+                    {selectedDate ? format(selectedDate, 'EEEE, MMM d, yyyy') : 'Select a date'}
+                  </p>
+                  <Label htmlFor="poll-start-time">Start time</Label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      id="poll-start-time"
+                      type="time"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      disabled={!selectedDate}
+                      className="w-32"
+                    />
+                    <Button type="button" variant="outline" size="sm" className="gap-1"
+                      disabled={!selectedDate || !startTime || slots.length >= MAX_OPTIONS || slots.some((slot) => slot.key === `${format(selectedDate ?? new Date(), 'yyyy-MM-dd')}T${startTime}`)}
+                      onClick={() => {
+                        if (!selectedDate) return;
+                        setSlots((current) => addProposedPollSlot(current, selectedDate, startTime));
+                      }}>
                       <Plus className="h-4 w-4" /> Add time
                     </Button>
                   </div>
@@ -221,7 +206,7 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
                 <div className="space-y-2">
                   <Label>{slots.length} proposed {slots.length === 1 ? 'time' : 'times'}</Label>
                   {slotsByDay.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Select one or more days on the calendar.</p>
+                    <p className="text-sm text-muted-foreground">No proposed times added.</p>
                   ) : (
                     <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
                       {slotsByDay.map(([day, daySlots]) => (
@@ -231,14 +216,16 @@ export function CreatePollDialog({ open, onOpenChange, onCreated }: CreatePollDi
                             {daySlots.map((slot) => (
                               <span key={slot.key} className="inline-flex items-center gap-1 rounded-full border bg-muted/50 py-0.5 pl-2.5 pr-1 text-xs">
                                 {format(slot.start, 'h:mm a')}
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="icon"
                                   aria-label={`Remove ${day} ${format(slot.start, 'h:mm a')}`}
-                                  className="rounded-full p-0.5 hover:bg-muted"
-                                  onClick={() => setRemoved(new Set([...removed, slot.key]))}
+                                  className="h-6 w-6 rounded-full"
+                                  onClick={() => setSlots((current) => current.filter((s) => s.key !== slot.key))}
                                 >
                                   <X className="h-3 w-3" />
-                                </button>
+                                </Button>
                               </span>
                             ))}
                           </div>
