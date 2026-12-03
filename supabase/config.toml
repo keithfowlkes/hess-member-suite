@@ -185,3 +185,9 @@ verify_jwt = true
 
 [functions.process-contact-verification-queue]
 verify_jwt = false
+
+[functions.meeting-polls]
+verify_jwt = true
+
+[functions.meeting-poll-vote]
+verify_jwt = false

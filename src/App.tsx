@@ -39,6 +39,9 @@ import BusinessPartners from "./pages/BusinessPartners";
 import BusinessPartnerDetail from "./pages/BusinessPartnerDetail";
 import AdminBusinessPartners from "./pages/AdminBusinessPartners";
 import { PartnersEmbedDirectory, PartnersEmbedDetail } from "./pages/PartnersEmbed";
+import MeetingPolls from "./pages/MeetingPolls";
+import MeetingPollDetail from "./pages/MeetingPollDetail";
+import PublicMeetingPoll from "./pages/PublicMeetingPoll";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -103,6 +106,9 @@ const App = () => (
             <Route path="/embed/partners" element={<PartnersEmbedDirectory />} />
             <Route path="/embed/partners/:slug" element={<PartnersEmbedDetail />} />
             <Route path="/admin/partners" element={<ProtectedRoute><AdminBusinessPartners /></ProtectedRoute>} />
+            <Route path="/meeting-polls" element={<ProtectedRoute><MeetingPolls /></ProtectedRoute>} />
+            <Route path="/meeting-polls/:pollId" element={<ProtectedRoute><MeetingPollDetail /></ProtectedRoute>} />
+            <Route path="/public/poll/:token" element={<PublicMeetingPoll />} />
 
             
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

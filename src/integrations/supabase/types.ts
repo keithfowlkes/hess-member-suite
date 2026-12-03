@@ -1330,6 +1330,221 @@ export type Database = {
         }
         Relationships: []
       }
+      meeting_poll_invitees: {
+        Row: {
+          comment: string | null
+          created_at: string
+          email: string
+          id: string
+          invite_sent_at: string | null
+          last_email_error: string | null
+          last_reminded_at: string | null
+          name: string | null
+          poll_id: string
+          responded_at: string | null
+          source: string
+          token: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          invite_sent_at?: string | null
+          last_email_error?: string | null
+          last_reminded_at?: string | null
+          name?: string | null
+          poll_id: string
+          responded_at?: string | null
+          source?: string
+          token: string
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          invite_sent_at?: string | null
+          last_email_error?: string | null
+          last_reminded_at?: string | null
+          name?: string | null
+          poll_id?: string
+          responded_at?: string | null
+          source?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_poll_invitees_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_poll_options: {
+        Row: {
+          created_at: string
+          ends_at: string
+          id: string
+          poll_id: string
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_at: string
+          id?: string
+          poll_id: string
+          starts_at: string
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string
+          id?: string
+          poll_id?: string
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_poll_options_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_poll_votes: {
+        Row: {
+          created_at: string
+          id: string
+          invitee_id: string
+          option_id: string
+          poll_id: string
+          response: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          invitee_id: string
+          option_id: string
+          poll_id: string
+          response: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          invitee_id?: string
+          option_id?: string
+          poll_id?: string
+          response?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_poll_votes_invitee_id_fkey"
+            columns: ["invitee_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_poll_invitees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_poll_votes_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_poll_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_polls: {
+        Row: {
+          allow_maybe: boolean
+          created_at: string
+          deadline: string | null
+          description: string | null
+          duration_minutes: number
+          final_option_id: string | null
+          hide_responses: boolean
+          id: string
+          location: string | null
+          notify_on_response: boolean
+          organizer_email: string
+          organizer_id: string
+          organizer_name: string
+          share_token: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_maybe?: boolean
+          created_at?: string
+          deadline?: string | null
+          description?: string | null
+          duration_minutes?: number
+          final_option_id?: string | null
+          hide_responses?: boolean
+          id?: string
+          location?: string | null
+          notify_on_response?: boolean
+          organizer_email: string
+          organizer_id: string
+          organizer_name: string
+          share_token: string
+          status?: string
+          timezone?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          allow_maybe?: boolean
+          created_at?: string
+          deadline?: string | null
+          description?: string | null
+          duration_minutes?: number
+          final_option_id?: string | null
+          hide_responses?: boolean
+          id?: string
+          location?: string | null
+          notify_on_response?: boolean
+          organizer_email?: string
+          organizer_id?: string
+          organizer_name?: string
+          share_token?: string
+          status?: string
+          timezone?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_polls_final_option_fk"
+            columns: ["final_option_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_poll_options"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_registration_updates: {
         Row: {
           admin_notes: string | null

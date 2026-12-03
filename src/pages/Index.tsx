@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Building2, FileText, DollarSign, LogOut, MapPin, Mail, User, AlertTriangle, Edit3, Info, MessageSquare, ClipboardList, ExternalLink } from 'lucide-react';
+import { Building2, FileText, DollarSign, LogOut, MapPin, Mail, User, AlertTriangle, Edit3, Info, MessageSquare, ClipboardList, ExternalLink, CalendarClock } from 'lucide-react';
 import { useUnifiedProfile } from '@/hooks/useUnifiedProfile';
 import { useOrganizationTotals } from '@/hooks/useOrganizationTotals';
 import { useInvoices, type Invoice } from '@/hooks/useInvoices';
@@ -691,6 +691,28 @@ const Index = () => {
                       <MessageSquare className="h-4 w-4" />
                       What would you like to see?
                     </Button>
+                  </CardContent>
+                </Card>
+
+                {/* Meeting Polls Block */}
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Meeting Polls</CardTitle>
+                    <CalendarClock className="h-4 w-4 text-primary" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Find a meeting time that works for everyone. Invite anyone by email and let them vote.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" className="flex-1 gap-2" onClick={() => navigate('/meeting-polls?new=1')}>
+                        <CalendarClock className="h-4 w-4" />
+                        New poll
+                      </Button>
+                      <Button variant="outline" size="sm" className="flex-1" onClick={() => navigate('/meeting-polls')}>
+                        My polls
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
 
