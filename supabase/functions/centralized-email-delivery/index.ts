@@ -32,6 +32,7 @@ interface EmailRequest {
     | 'custom';
   to: string | string[];
   subject?: string;
+  replyTo?: string;
   template?: string;
   data?: Record<string, any>;
   attachments?: Array<{
@@ -71,6 +72,10 @@ async function validateEmailDelivery(emailData: EmailRequest): Promise<{ valid: 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailData.to)) {
       errors.push(`Invalid email format: ${emailData.to}`);
     }
+  }
+
+  if (emailData.replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailData.replyTo)) {
+    errors.push(`Invalid reply-to email format: ${emailData.replyTo}`);
   }
   
   return {
@@ -354,6 +359,7 @@ const handler = async (req: Request): Promise<Response> => {
       to: Array.isArray(emailRequest.to) ? emailRequest.to : [emailRequest.to],
       subject: finalSubject,
       html: finalHtml,
+      ...(emailRequest.replyTo ? { replyTo: emailRequest.replyTo } : {}),
     };
 
     // Add CC recipients for welcome emails

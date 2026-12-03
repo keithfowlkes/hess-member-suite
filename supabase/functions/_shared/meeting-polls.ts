@@ -245,6 +245,7 @@ function getWrapper() {
 export async function sendPollEmail(input: {
   to: string;
   subject: string;
+  replyTo: string;
   bodyHtml: string;
   attachments?: Attachment[];
 }): Promise<string | null> {
@@ -257,6 +258,7 @@ export async function sendPollEmail(input: {
         type: 'custom',
         to: input.to,
         subject: input.subject,
+        replyTo: input.replyTo,
         template: html,
         attachments: input.attachments,
       },
@@ -324,6 +326,7 @@ export function inviteEmail(poll: PollRow, options: OptionRow[], invitee: Invite
   const link = voteLink(invitee.token);
   return {
     subject: `${poll.organizer_name} invited you to pick a time: ${poll.title}`,
+    replyTo: poll.organizer_email,
     bodyHtml: `
       <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">Help pick a meeting time</h2>
       ${greeting(invitee)}
@@ -341,6 +344,7 @@ export function reminderEmail(poll: PollRow, options: OptionRow[], invitee: Invi
   const link = voteLink(invitee.token);
   return {
     subject: `Reminder: please pick a time for ${poll.title}`,
+    replyTo: poll.organizer_email,
     bodyHtml: `
       <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">A quick reminder</h2>
       ${greeting(invitee)}
@@ -357,6 +361,7 @@ export function personalLinkEmail(poll: PollRow, invitee: InviteeRow) {
   const link = voteLink(invitee.token);
   return {
     subject: `Your voting link for ${poll.title}`,
+    replyTo: poll.organizer_email,
     bodyHtml: `
       <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">Your personal voting link</h2>
       ${greeting(invitee)}
@@ -383,6 +388,7 @@ export function responseAlertEmail(
     .join('');
   return {
     subject: `${displayName(invitee)} ${isUpdate ? 'updated their answers' : 'responded'}: ${poll.title}`,
+    replyTo: poll.organizer_email,
     bodyHtml: `
       <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">${isUpdate ? 'Updated response' : 'New response'}</h2>
       <p><strong>${escapeHtml(displayName(invitee))}</strong> (${escapeHtml(invitee.email)}) ${isUpdate ? 'changed their answers' : 'answered'} for <strong>${escapeHtml(poll.title)}</strong>.</p>
@@ -396,6 +402,7 @@ export function responseAlertEmail(
 export function finalEmail(poll: PollRow, option: OptionRow, invitee: InviteeRow) {
   return {
     subject: `Meeting scheduled: ${poll.title}`,
+    replyTo: poll.organizer_email,
     bodyHtml: `
       <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">The meeting time is set</h2>
       ${greeting(invitee)}
@@ -419,6 +426,7 @@ export function finalEmail(poll: PollRow, option: OptionRow, invitee: InviteeRow
 export function cancelledEmail(poll: PollRow, invitee: InviteeRow) {
   return {
     subject: `Cancelled: ${poll.title}`,
+    replyTo: poll.organizer_email,
     bodyHtml: `
       <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">This meeting poll was cancelled</h2>
       ${greeting(invitee)}
