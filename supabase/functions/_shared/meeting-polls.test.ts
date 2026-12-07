@@ -10,6 +10,8 @@ const {
   finalEmail,
   inviteEmail,
   personalLinkEmail,
+  answersRecordedEmail,
+  shareLinkAnswerFor,
   pollTimeZone,
   reminderEmail,
   responseAlertEmail,
@@ -58,6 +60,7 @@ Deno.test('every meeting poll notification replies to the poll organizer', () =>
     inviteEmail(poll, [option], invitee),
     reminderEmail(poll, [option], invitee),
     personalLinkEmail(poll, invitee),
+    answersRecordedEmail(poll, invitee),
     responseAlertEmail(poll, [option], invitee, { [option.id]: 'yes' }, false),
     finalEmail(poll, option, invitee),
     cancelledEmail(poll, invitee),
@@ -102,4 +105,14 @@ Deno.test('a new poll falls back to Eastern unless a U.S. time zone is chosen', 
   assertEquals(pollTimeZone(undefined), 'America/New_York');
   assertEquals(pollTimeZone('Europe/Paris'), 'America/New_York');
   assertEquals(pollTimeZone('America/Chicago'), 'America/Chicago');
+});
+
+Deno.test('an invited person who has not answered can answer through the general link', () => {
+  assertEquals(shareLinkAnswerFor({ source: 'invited', responded_at: null }), 'record');
+});
+
+Deno.test('answers already saved are never replaced through the general link', () => {
+  assertEquals(shareLinkAnswerFor({ source: 'invited', responded_at: '2026-12-04T17:42:57Z' }), 'send_link');
+  assertEquals(shareLinkAnswerFor({ source: 'link', responded_at: '2026-12-03T20:13:20Z' }), 'send_link');
+  assertEquals(shareLinkAnswerFor({ source: 'organizer', responded_at: null }), 'send_link');
 });

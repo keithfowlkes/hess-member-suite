@@ -429,15 +429,37 @@ export function reminderEmail(poll: PollRow, options: OptionRow[], invitee: Invi
   };
 }
 
+// What to do when someone answers through the general link with an email that is already
+// on the poll. An invited person who has not answered yet has nothing to overwrite, so
+// their answers are recorded and they get a confirmation; anyone else gets their link.
+export function shareLinkAnswerFor(existing: { source: string; responded_at: string | null }): 'record' | 'send_link' {
+  return existing.source === 'invited' && !existing.responded_at ? 'record' : 'send_link';
+}
+
 export function personalLinkEmail(poll: PollRow, invitee: InviteeRow) {
   const link = voteLink(invitee.token);
   return {
-    subject: `Your voting link for ${poll.title}`,
+    subject: `Action needed: your answers for ${poll.title} were not saved`,
     replyTo: poll.organizer_email,
     bodyHtml: `
-      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">Your personal voting link</h2>
+      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">Your answers were not saved</h2>
       ${greeting(invitee)}
-      <p>Someone used this email address on the meeting poll <strong>${escapeHtml(poll.title)}</strong>, which already has an entry for you. Use your personal link below to see or change your answers.</p>
+      <p>Someone just used this email address on the meeting poll <strong>${escapeHtml(poll.title)}</strong>, which already has answers saved for you. To protect them, <strong>the new answers were not saved</strong>. Use your personal link below to see or change your answers.</p>
+      ${button(link, 'Open my answers')}
+      ${personalLinkNote(link)}
+    `,
+  };
+}
+
+export function answersRecordedEmail(poll: PollRow, invitee: InviteeRow) {
+  const link = voteLink(invitee.token);
+  return {
+    subject: `Your answers were saved: ${poll.title}`,
+    replyTo: poll.organizer_email,
+    bodyHtml: `
+      <h2 style="color: {{primary_color}}; margin: 0 0 12px; font-size: 20px; line-height: 1.3;">Your answers were saved</h2>
+      ${greeting(invitee)}
+      <p>Your availability for the meeting poll <strong>${escapeHtml(poll.title)}</strong> has been recorded. Use your personal link below if you want to see or change your answers. If you did not submit these answers, use the same link to correct them.</p>
       ${button(link, 'Open my answers')}
       ${personalLinkNote(link)}
     `,

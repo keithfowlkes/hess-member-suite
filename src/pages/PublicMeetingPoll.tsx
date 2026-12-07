@@ -125,7 +125,12 @@ export default function PublicMeetingPoll() {
         setLinkSent(true);
         return;
       }
-      toast({ title: 'Your answers are saved', description: 'You can come back to this page to change them.' });
+      toast({
+        title: 'Your answers are saved',
+        description: result.confirmationEmailed
+          ? 'We emailed you a personal link in case you want to change them.'
+          : 'You can come back to this page to change them.',
+      });
       if (result.token && result.token !== token) {
         navigate(`/public/poll/${result.token}`, { replace: true });
       } else {
@@ -217,9 +222,9 @@ export default function PublicMeetingPoll() {
         <Card>
           <CardContent className="flex flex-col items-center py-10 text-center">
             <MailCheck className="mb-3 h-10 w-10 text-primary" />
-            <h2 className="mb-1 text-lg font-semibold">Check your email</h2>
+            <h2 className="mb-1 text-lg font-semibold">Your answers were not saved yet</h2>
             <p className="max-w-md text-muted-foreground">
-              {email.trim()} is already on this poll, so we've emailed your personal link to that address. Use it to see or change your answers.
+              {email.trim()} already has answers on this poll, so these were not saved. We've emailed your personal link to that address. Use it to see or change your answers.
             </p>
           </CardContent>
         </Card>

@@ -9,7 +9,9 @@ import {
   MAX_INVITEES_PER_POLL,
   displayName,
   newToken,
+  answersRecordedEmail,
   personalLinkEmail,
+  shareLinkAnswerFor,
   responseAlertEmail,
   sendPollEmail,
   type InviteeRow,
@@ -114,6 +116,7 @@ Deno.serve(async (req) => {
       return json({ error: 'This poll only accepts yes or no answers.' }, 400);
     }
 
+    let claimedInvite = false;
     if (!invitee) {
       // Share link: the voter identifies themselves.
       if (!body.name || !body.email) {
@@ -128,13 +131,21 @@ Deno.serve(async (req) => {
       if (existErr) throw existErr;
 
       if (existing) {
-        // Never let someone overwrite another person's answers by typing their email:
-        // send the real owner their personal link instead.
         const owner = existing as InviteeRow;
-        inBackground(sendPollEmail({ to: owner.email, ...personalLinkEmail(poll, owner) }));
-        return json({ status: 'link_sent' });
+        if (shareLinkAnswerFor(owner) === 'record') {
+          // Invited but not answered yet: nothing to overwrite, so record the answers
+          // and confirm to the invited address with their personal link.
+          invitee = owner;
+          claimedInvite = true;
+        } else {
+          // Never let someone overwrite another person's answers by typing their email:
+          // send the real owner their personal link instead.
+          inBackground(sendPollEmail({ to: owner.email, ...personalLinkEmail(poll, owner) }));
+          return json({ status: 'link_sent' });
+        }
       }
 
+      if (!invitee) {
       const { count, error: countErr } = await db
         .from('meeting_poll_invitees')
         .select('id', { count: 'exact', head: true })
@@ -151,6 +162,7 @@ Deno.serve(async (req) => {
         .single();
       if (createErr) throw createErr;
       invitee = created as InviteeRow;
+      }
     }
 
     const isUpdate = !!invitee.responded_at;
@@ -183,6 +195,12 @@ Deno.serve(async (req) => {
         to: poll.organizer_email,
         ...responseAlertEmail(poll, options, invitee, voteMap, isUpdate),
       }));
+    }
+
+    if (claimedInvite) {
+      // The personal link goes only to the invited address, never back to the browser.
+      inBackground(sendPollEmail({ to: invitee.email, ...answersRecordedEmail(poll, invitee) }));
+      return json({ status: 'saved', confirmationEmailed: true });
     }
 
     return json({ status: 'saved', token: invitee.token });
