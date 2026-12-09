@@ -1,6 +1,10 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FileDown, Loader2, ShieldCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+import { downloadArcticPeerComparisonPdf, preloadArcticPeerReportAssets } from '@/utils/generateArcticPeerComparisonPdf';
 import { cn } from '@/lib/utils';
 import { peerStanding, type RiskLevel, type StandingTone } from '@/lib/arcticSecurity';
 import {
@@ -103,6 +107,25 @@ export function ArcticPeerComparisonModal({ open, onOpenChange, organization }: 
   const { data, isLoading, isError } = useArcticPeerComparison(organization, open);
   const measures = data?.measures;
   const others = Math.max(0, (data?.org_count ?? 0) - 1);
+  const [downloading, setDownloading] = useState(false);
+
+  // Fonts and logo are fetched as soon as the comparison is on screen, so the click downloads at once.
+  useEffect(() => {
+    if (open && data?.available) void preloadArcticPeerReportAssets();
+  }, [open, data?.available]);
+
+  const handleDownload = async () => {
+    if (!data?.available) return;
+    setDownloading(true);
+    try {
+      await downloadArcticPeerComparisonPdf(data);
+    } catch (error) {
+      console.error('Peer comparison PDF failed', error);
+      toast.error('The PDF report could not be created. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -132,9 +155,15 @@ export function ArcticPeerComparisonModal({ open, onOpenChange, organization }: 
           </p>
         ) : (
           <div className="space-y-5 min-w-0">
-            <p className="rounded-md border bg-muted/30 px-4 py-3 text-sm font-medium text-foreground">
-              {summarySentence(measures.total)}
-            </p>
+            <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/30 px-4 py-3">
+              <p className="min-w-0 flex-1 basis-64 text-sm font-medium text-foreground">
+                {summarySentence(measures.total)}
+              </p>
+              <Button size="sm" onClick={handleDownload} disabled={downloading}>
+                {downloading ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <FileDown className="h-4 w-4 mr-1.5" />}
+                Download PDF report
+              </Button>
+            </div>
 
             <div className="overflow-x-auto rounded-md border">
               <Table>
