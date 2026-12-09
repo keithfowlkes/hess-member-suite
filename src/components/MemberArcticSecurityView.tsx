@@ -8,7 +8,7 @@ import {
   ChartContainer, ChartTooltip, ChartTooltipContent,
 } from '@/components/ui/chart';
 import { PieChart, Pie, Cell } from 'recharts';
-import { Shield, Lock, HelpCircle, ChevronDown, FileDown } from 'lucide-react';
+import { Shield, Lock, HelpCircle, ChevronDown, FileDown, BarChart3 } from 'lucide-react';
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from '@/components/ui/popover';
@@ -22,10 +22,11 @@ import arcticLogo from '@/assets/arctic-logo.png';
 import { useArcticScanData } from '@/hooks/useArcticScanData';
 import { Button } from '@/components/ui/button';
 import { ArcticPricingRequestModal } from '@/components/ArcticPricingRequestModal';
+import { ArcticPeerComparisonModal } from '@/components/ArcticPeerComparisonModal';
+import { getRiskLevel, type RiskLevel } from '@/lib/arcticSecurity';
 import sampleReport from '@/assets/ews-sample-report.pdf.asset.json';
 
 
-type RiskLevel = 'Low' | 'Medium' | 'High' | 'Critical';
 
 function formatPeriod(period?: string | null): string {
   if (!period) return 'Not available';
@@ -47,13 +48,6 @@ export function formatFullDate(value?: string | null): string {
     minute: '2-digit',
     timeZoneName: 'short',
   });
-}
-
-function getRiskLevel(total: number): RiskLevel {
-  if (total <= 10) return 'Low';
-  if (total <= 100) return 'Medium';
-  if (total <= 200) return 'High';
-  return 'Critical';
 }
 
 const RISK_BADGE_CLASSES: Record<RiskLevel, string> = {
@@ -142,6 +136,7 @@ export function MemberArcticSecurityView({ previewOrgName }: { previewOrgName?: 
   const [adminOrgOverride, setAdminOrgOverride] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
 
@@ -385,7 +380,11 @@ export function MemberArcticSecurityView({ previewOrgName }: { previewOrgName?: 
                     {myOrgData.riskLevel}
                   </Badge>
                 </div>
-                <div className="ml-auto">
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="outline" className="h-7 text-xs px-2.5 font-semibold" onClick={() => setCompareOpen(true)}>
+                    <BarChart3 className="h-3.5 w-3.5 mr-1" />
+                    Compare with other institutions
+                  </Button>
                   <Button size="sm" className="h-7 text-xs px-2.5 font-semibold" onClick={() => setPricingOpen(true)}>
                     Click here to contact Arctic Security for services & pricing
                   </Button>
@@ -719,6 +718,7 @@ export function MemberArcticSecurityView({ previewOrgName }: { previewOrgName?: 
       </Card>
 
       <ArcticPricingRequestModal open={pricingOpen} onOpenChange={setPricingOpen} />
+      <ArcticPeerComparisonModal open={compareOpen} onOpenChange={setCompareOpen} organization={myOrgData?.name} />
     </div>
   );
 }

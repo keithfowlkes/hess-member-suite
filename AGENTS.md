@@ -8,3 +8,7 @@
 - The public voting endpoint never returns other people's emails or tokens, and a share-link vote for an email already on the poll is recorded only when that person was invited and has not answered yet (confirmation with their link goes to that address, token not returned); otherwise it emails them their link instead of overwriting. Why: invited people often use the general link and must not lose their answers, while saved answers stay protected from impersonation.
 - Poll emails are built in `supabase/functions/_shared/meeting-polls.ts` and sent through `centralized-email-delivery` (type `custom`), never straight to the email provider. Why: keeps branding, sender rules and `email_logs` in one place.
 - Public, no-sign-in pages live under `/public/...`. Why: that prefix is what skips the confidentiality agreement panel.
+
+## Arctic Security
+- Members read only their own organization's `arctic_scan_rows`; any cross-organization comparison comes from `get_arctic_peer_comparison()`, which returns combined figures only (no names, ids or per-organization rows, nothing under 5 institutions). Why: other institutions' security data must stay anonymous.
+- Risk level limits live in `src/lib/arcticSecurity.ts` and are mirrored in `get_arctic_peer_comparison()`; change both together. Why: the modal and the database must band institutions the same way.

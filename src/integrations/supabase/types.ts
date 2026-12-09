@@ -3316,6 +3316,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_arctic_peer_comparison: {
+        Args: { _organization?: string }
+        Returns: Json
+      }
       get_board_member_revenue_summary: {
         Args: Record<PropertyKey, never>
         Returns: Json
