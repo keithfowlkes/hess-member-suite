@@ -380,7 +380,7 @@ export function MemberArcticSecurityView({ previewOrgName }: { previewOrgName?: 
                     {myOrgData.riskLevel}
                   </Badge>
                 </div>
-                <div className="ml-auto flex flex-wrap items-center gap-2">
+                <div className="basis-full mt-[10px] flex flex-wrap items-center justify-center gap-2">
                   <Button size="sm" variant="outline" className="h-7 text-xs px-2.5 font-semibold" onClick={() => setCompareOpen(true)}>
                     <BarChart3 className="h-3.5 w-3.5 mr-1" />
                     Compare with other institutions
