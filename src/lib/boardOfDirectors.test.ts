@@ -2,27 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getBoardOfDirectorsAccess } from './boardOfDirectors';
 
-test('board members get revenue without cohort information', () => {
+test('board members can open the page and both tabs', () => {
   assert.deepEqual(getBoardOfDirectorsAccess(['board_member']), {
     canViewPage: true,
-    canViewCohorts: false,
+    canViewCohorts: true,
     canViewRevenue: true,
   });
 });
 
-test('cohort leaders keep cohort information without revenue access', () => {
+test('cohort leaders without the board role cannot open any Board of Directors view', () => {
   assert.deepEqual(getBoardOfDirectorsAccess(['cohort_leader']), {
-    canViewPage: true,
-    canViewCohorts: true,
+    canViewPage: false,
+    canViewCohorts: false,
     canViewRevenue: false,
   });
 });
 
-test('admins get both Board of Directors tabs', () => {
+test('admins without the board role cannot open any Board of Directors view', () => {
   assert.deepEqual(getBoardOfDirectorsAccess(['admin']), {
-    canViewPage: true,
-    canViewCohorts: true,
-    canViewRevenue: true,
+    canViewPage: false,
+    canViewCohorts: false,
+    canViewRevenue: false,
   });
 });
 
@@ -34,8 +34,16 @@ test('ordinary members cannot open the Board of Directors page', () => {
   });
 });
 
-test('multi-role users retain every permitted tab', () => {
-  assert.deepEqual(getBoardOfDirectorsAccess(['member', 'board_member', 'cohort_leader']), {
+test('multi-role users still need the board role', () => {
+  assert.deepEqual(getBoardOfDirectorsAccess(['member', 'admin', 'cohort_leader']), {
+    canViewPage: false,
+    canViewCohorts: false,
+    canViewRevenue: false,
+  });
+});
+
+test('admins and cohort leaders with the board role can open both tabs', () => {
+  assert.deepEqual(getBoardOfDirectorsAccess(['admin', 'board_member', 'cohort_leader']), {
     canViewPage: true,
     canViewCohorts: true,
     canViewRevenue: true,

@@ -176,7 +176,7 @@ export function AppSidebar() {
     { title: 'Master Dashboard', url: '/dashboard', icon: Home },
     { title: 'Member Organizations', url: '/members', icon: Users },
     { title: 'User Messages', url: '/user-messages', icon: MessageSquare, badge: unreadMessageCount },
-    { title: 'Board of Directors', url: '/board-of-directors', icon: Landmark },
+    ...(boardAccess.canViewPage ? [{ title: 'Board of Directors', url: '/board-of-directors', icon: Landmark }] : []),
     { title: 'Member Analytics', url: '/dashboards', icon: BarChart3 },
     { title: 'Member Security', url: '/admin-security', icon: ShieldCheck },
     { title: 'Surveys', url: '/admin/surveys', icon: FileQuestion },
@@ -201,7 +201,7 @@ export function AppSidebar() {
     memberItems.push({ title: 'My Invoices', url: '/invoices', icon: FileText });
   }
   
-  // Board members, cohort leaders, and admins retain their permitted tabs here.
+  // Only users explicitly assigned the board role see this menu item.
   if (!isViewingAsAdmin && boardAccess.canViewPage) {
     memberItems.push({ title: 'Board of Directors', url: '/board-of-directors', icon: Landmark });
   }

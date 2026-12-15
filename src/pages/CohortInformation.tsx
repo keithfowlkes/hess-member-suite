@@ -109,11 +109,12 @@ const CohortInformation = ({ embedded = false }: CohortInformationProps) => {
           return;
         }
 
-        // Determine the user's primary role (admin > cohort_leader > member)
+        // Embedded board members receive the full cohort directory; other roles
+        // retain their existing behavior outside the Board of Directors area.
         let primaryRole = 'member';
         if (userRoleData && userRoleData.length > 0) {
           const roles = userRoleData.map(r => r.role);
-          if (roles.includes('admin')) {
+          if (roles.includes('admin') || (embedded && roles.includes('board_member'))) {
             primaryRole = 'admin';
           } else if (roles.includes('cohort_leader')) {
             primaryRole = 'cohort_leader';
@@ -261,7 +262,7 @@ const CohortInformation = ({ embedded = false }: CohortInformationProps) => {
     };
 
     fetchCohortInformation();
-  }, [user, toast]);
+  }, [embedded, user, toast]);
 
   // Filter cohort stats based on search term
   const filteredCohortStats = cohortStats?.map(cohort => ({

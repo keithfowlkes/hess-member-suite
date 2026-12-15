@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GraduationCap, Landmark, DollarSign } from 'lucide-react';
 import { AppSidebar } from '@/components/AppSidebar';
@@ -53,7 +53,7 @@ function RevenueBreakdownTab() {
 }
 
 export default function BoardOfDirectors() {
-  const { user, isAdmin, loading: authLoading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [roles, setRoles] = useState<string[]>([]);
   const [rolesLoading, setRolesLoading] = useState(true);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -89,11 +89,7 @@ export default function BoardOfDirectors() {
     return () => { active = false; };
   }, [user]);
 
-  const effectiveRoles = useMemo(
-    () => isAdmin && !roles.includes('admin') ? [...roles, 'admin'] : roles,
-    [isAdmin, roles],
-  );
-  const access = getBoardOfDirectorsAccess(effectiveRoles);
+  const access = getBoardOfDirectorsAccess(roles);
   const defaultTab = access.canViewCohorts ? 'cohorts' : 'revenue';
   const requestedTab = searchParams.get('tab');
   const activeTab = requestedTab === 'cohorts' && access.canViewCohorts
@@ -137,7 +133,7 @@ export default function BoardOfDirectors() {
                 <CardHeader>
                   <CardTitle>Access Denied</CardTitle>
                   <CardDescription>
-                    This area is available to board members, cohort leaders, and administrators.
+                    This area is available only to users with the board member role.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

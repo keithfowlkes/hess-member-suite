@@ -25,7 +25,7 @@ const emptySummary: BoardRevenueSummary = {
 };
 
 export function useBoardMemberRevenue() {
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
   const [isBoardMember, setIsBoardMember] = useState(false);
   const [canViewRevenue, setCanViewRevenue] = useState(false);
   const [summary, setSummary] = useState<BoardRevenueSummary>(emptySummary);
@@ -48,11 +48,10 @@ export function useBoardMemberRevenue() {
       .eq('role', 'board_member');
 
     const hasBoardRole = !roleError && Boolean(roles?.length);
-    const hasRevenueAccess = hasBoardRole || isAdmin;
     setIsBoardMember(hasBoardRole);
-    setCanViewRevenue(hasRevenueAccess);
+    setCanViewRevenue(hasBoardRole);
 
-    if (!hasRevenueAccess) {
+    if (!hasBoardRole) {
       setSummary(emptySummary);
       setLoading(false);
       return;
@@ -83,7 +82,7 @@ export function useBoardMemberRevenue() {
       organizations,
     });
     setLoading(false);
-  }, [isAdmin, user]);
+  }, [user]);
 
   useEffect(() => {
     void fetchSummary();
