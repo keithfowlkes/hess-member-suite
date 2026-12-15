@@ -135,7 +135,7 @@ export default function BoardOfDirectors() {
             <header className="mb-6">
               <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight">
                 <Landmark className="h-8 w-8 text-primary" />
-                Board of Directors
+                Board of Directors Dashboard
               </h1>
               <p className="mt-2 text-muted-foreground">
                 Cohort information, financial oversight and contract information for HESS leadership.
