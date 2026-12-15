@@ -1,0 +1,128 @@
+CREATE OR REPLACE FUNCTION public.get_board_activity_summary(_user_id UUID)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  _cohort_organizations TIMESTAMP WITH TIME ZONE;
+  _cohort_profiles TIMESTAMP WITH TIME ZONE;
+  _cohort_memberships TIMESTAMP WITH TIME ZONE;
+  _cohort_leaders TIMESTAMP WITH TIME ZONE;
+  _cohort_interest_contacts TIMESTAMP WITH TIME ZONE;
+  _revenue_organizations TIMESTAMP WITH TIME ZONE;
+  _revenue_invoices TIMESTAMP WITH TIME ZONE;
+  _revenue_settings TIMESTAMP WITH TIME ZONE;
+  _contract_applications TIMESTAMP WITH TIME ZONE;
+  _contract_partners TIMESTAMP WITH TIME ZONE;
+  _contract_levels TIMESTAMP WITH TIME ZONE;
+  _contract_contacts TIMESTAMP WITH TIME ZONE;
+  _contract_files TIMESTAMP WITH TIME ZONE;
+  _contract_references TIMESTAMP WITH TIME ZONE;
+  _contract_reference_summaries TIMESTAMP WITH TIME ZONE;
+  _cohorts_latest TIMESTAMP WITH TIME ZONE;
+  _revenue_latest TIMESTAMP WITH TIME ZONE;
+  _contracts_latest TIMESTAMP WITH TIME ZONE;
+  _cohorts_viewed TIMESTAMP WITH TIME ZONE;
+  _revenue_viewed TIMESTAMP WITH TIME ZONE;
+  _contracts_viewed TIMESTAMP WITH TIME ZONE;
+BEGIN
+  IF _user_id IS NULL OR NOT public.has_role(_user_id, 'board_member') THEN
+    RAISE EXCEPTION 'not authorized';
+  END IF;
+
+  SELECT MAX(o.updated_at) INTO _cohort_organizations
+  FROM public.organizations o
+  WHERE o.membership_status = 'active';
+
+  SELECT MAX(p.updated_at) INTO _cohort_profiles
+  FROM public.profiles p
+  WHERE EXISTS (
+    SELECT 1 FROM public.user_cohorts uc WHERE uc.user_id = p.user_id
+  ) OR EXISTS (
+    SELECT 1 FROM public.user_roles ur
+    WHERE ur.user_id = p.user_id AND ur.role = 'cohort_leader'
+  );
+
+  SELECT MAX(uc.created_at) INTO _cohort_memberships FROM public.user_cohorts uc;
+  SELECT MAX(ur.created_at) INTO _cohort_leaders FROM public.user_roles ur WHERE ur.role = 'cohort_leader';
+  SELECT MAX(GREATEST(pc.created_at, pc.contacted_at)) INTO _cohort_interest_contacts FROM public.partner_interest_contacts pc;
+
+  SELECT MAX(o.updated_at) INTO _revenue_organizations
+  FROM public.organizations o
+  WHERE o.annual_fee_amount > 0 AND o.name NOT ILIKE 'Administrator%';
+
+  SELECT MAX(i.updated_at) INTO _revenue_invoices
+  FROM public.invoices i
+  JOIN public.organizations o ON o.id = i.organization_id
+  WHERE o.name NOT ILIKE 'Administrator%';
+
+  SELECT MAX(s.updated_at) INTO _revenue_settings
+  FROM public.system_settings s
+  WHERE s.setting_key IN ('full_member_fee', 'stripe_processing_fee');
+
+  SELECT MAX(a.updated_at) INTO _contract_applications FROM public.business_partner_applications a;
+
+  SELECT MAX(p.updated_at) INTO _contract_partners
+  FROM public.business_partners p
+  WHERE p.is_published = true;
+
+  SELECT MAX(l.updated_at) INTO _contract_levels FROM public.partnership_levels l;
+
+  SELECT MAX(c.updated_at) INTO _contract_contacts
+  FROM public.business_partner_contacts c
+  JOIN public.business_partners p ON p.id = c.partner_id
+  WHERE p.is_published = true;
+
+  SELECT MAX(f.updated_at) INTO _contract_files
+  FROM public.business_partner_files f
+  JOIN public.business_partners p ON p.id = f.partner_id
+  WHERE p.is_published = true;
+
+  SELECT MAX(r.updated_at) INTO _contract_references
+  FROM public.business_partner_references r
+  JOIN public.business_partners p ON p.id = r.partner_id
+  WHERE p.is_published = true;
+
+  SELECT MAX(s.updated_at) INTO _contract_reference_summaries
+  FROM public.business_partner_reference_summaries s
+  JOIN public.business_partners p ON p.id = s.partner_id
+  WHERE p.is_published = true;
+
+  _cohorts_latest := GREATEST(_cohort_organizations, _cohort_profiles, _cohort_memberships, _cohort_leaders, _cohort_interest_contacts);
+  _revenue_latest := GREATEST(_revenue_organizations, _revenue_invoices, _revenue_settings);
+  _contracts_latest := GREATEST(_contract_applications, _contract_partners, _contract_levels, _contract_contacts, _contract_files, _contract_references, _contract_reference_summaries);
+
+  SELECT v.viewed_at INTO _cohorts_viewed
+  FROM public.board_tab_views v
+  WHERE v.user_id = _user_id AND v.tab = 'cohorts';
+  SELECT v.viewed_at INTO _revenue_viewed
+  FROM public.board_tab_views v
+  WHERE v.user_id = _user_id AND v.tab = 'revenue';
+  SELECT v.viewed_at INTO _contracts_viewed
+  FROM public.board_tab_views v
+  WHERE v.user_id = _user_id AND v.tab = 'contracts';
+
+  RETURN jsonb_build_object(
+    'cohorts', jsonb_build_object(
+      'latest_activity_at', _cohorts_latest,
+      'last_viewed_at', _cohorts_viewed,
+      'has_updates', _cohorts_latest IS NOT NULL AND (_cohorts_viewed IS NULL OR _cohorts_latest > _cohorts_viewed)
+    ),
+    'revenue', jsonb_build_object(
+      'latest_activity_at', _revenue_latest,
+      'last_viewed_at', _revenue_viewed,
+      'has_updates', _revenue_latest IS NOT NULL AND (_revenue_viewed IS NULL OR _revenue_latest > _revenue_viewed)
+    ),
+    'contracts', jsonb_build_object(
+      'latest_activity_at', _contracts_latest,
+      'last_viewed_at', _contracts_viewed,
+      'has_updates', _contracts_latest IS NOT NULL AND (_contracts_viewed IS NULL OR _contracts_latest > _contracts_viewed)
+    )
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_board_activity_summary(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_board_activity_summary(UUID) TO service_role;
