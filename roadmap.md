@@ -23,6 +23,9 @@
 - [x] Restrict the menu, direct page access, both tabs, and revenue loading to board-role users only
 - [x] Exclude Stripe card clearing fees from annual fees in every Total Revenue Breakdown view
 - [ ] Signed-in Board of Directors walkthrough — unavailable because this user-managed Supabase backend cannot mint a sandbox session
+- [x] Contract Information tab listing Business Contract Partners and Business Affiliates
+- [x] Public partner application page, admin review queue (add, edit, delete, approve as contract partner or affiliate, decline) and decision emails
+- [ ] Signed-in approval walkthrough (approve a real application, decision email) — needs a signed-in administrator; not possible from the build sandbox
 
 ## Meeting polls
 - [x] Poll storage and access rules

@@ -16,3 +16,9 @@
 ## Board of Directors
 - The Board of Directors menu, page, tabs, and revenue function require the explicit `board_member` role; `admin` and `cohort_leader` do not imply access. Why: board information is restricted to appointed board members only.
 - Base-dues calculations live in `src/lib/membershipFees.ts` and are mirrored in `get_board_member_revenue_summary()`; only card-priced amounts subtract the configured Stripe clearing fee, while base-price and custom fees stay unchanged. Why: board and admin breakdowns must show the same annual dues without altering invoice records.
+
+## Partner applications
+- `business_partner_applications` is admin-only in the browser; the public form at `/public/partner-application` writes only through the `partner-application-submit` edge function, and approve/decline (which create the published `business_partners` row and email the submitter) go only through `partner-application-review`. Why: applicants have no account, and a listing must never be published without an admin decision.
+- Submitted text is stored as plain text and turned into escaped HTML only at approval (`textToHtml`); logos are accepted only as verified PNG/JPG/WebP bytes. Why: untrusted visitors must not inject markup into member-facing listings.
+- "Contract partner" vs "affiliate" is derived from the partnership level name by `partnerLevelKind` in `src/lib/partnerApplications.ts`, mirrored in `supabase/functions/_shared/partner-applications.ts`; change both together. Why: the board listing and the approval service must classify levels the same way.
+- The Contract Information tab follows the Board of Directors rule (explicit `board_member`); the review queue inside it renders only for admins. Why: board members see contracts, only admins decide applications.
