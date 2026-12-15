@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Copy, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -172,6 +172,14 @@ export function PartnerApplicationsPanel({ readOnly = false, hideHeading = false
                   </p>
                 )}
               </div>
+              {readOnly && isPendingPartnerApplication(application.status) && (
+                <div className="flex shrink-0 items-center">
+                  <Button variant="outline" size="sm" onClick={() => setDialog({ application })}>
+                    <Eye className="mr-1 h-4 w-4" />
+                    View application
+                  </Button>
+                </div>
+              )}
               {!readOnly && (
               <div className="flex shrink-0 flex-wrap items-center gap-1">
                 {isPendingPartnerApplication(application.status) && (
@@ -232,6 +240,7 @@ export function PartnerApplicationsPanel({ readOnly = false, hideHeading = false
           open
           onOpenChange={(next) => { if (!next) setDialog(null); }}
           application={dialog.application}
+          readOnly={readOnly}
         />
       )}
     </Card>

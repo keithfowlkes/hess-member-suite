@@ -32,11 +32,13 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** null = an administrator is adding an application by hand. */
   application: PartnerApplication | null;
+  /** Board members can inspect every submitted field without changing anything. */
+  readOnly?: boolean;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function PartnerApplicationDialog({ open, onOpenChange, application }: Props) {
+export function PartnerApplicationDialog({ open, onOpenChange, application, readOnly = false }: Props) {
   const { toast } = useToast();
   const save = useSavePartnerApplication();
   const review = useReviewPartnerApplication();
@@ -187,23 +189,30 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
         <DialogHeader>
           <DialogTitle>{application ? `Review ${application.company_name}` : 'Add partner application'}</DialogTitle>
           <DialogDescription>
-            {approved
-              ? 'This application was approved. Changes to the live listing are made in the Business Partners list.'
-              : 'Edit the submitted details, then approve it as a Business Contract Partner or Business Affiliate, or decline it.'}
+            {readOnly
+              ? 'All submitted application details are shown below. This view is read-only.'
+              : approved
+                ? 'This application was approved. Changes to the live listing are made in the Business Partners list.'
+                : 'Edit the submitted details, then approve it as a Business Contract Partner or Business Affiliate, or decline it.'}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
+          {readOnly && application?.requested_level && (
+            <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
+              <span className="font-medium">Requested partnership level:</span> {PARTNER_LEVEL_LABELS[application.requested_level]}
+            </p>
+          )}
           <section className="space-y-3">
             <h3 className="text-sm font-semibold text-foreground">Company</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="app-company">Company name</Label>
-                <Input id="app-company" value={companyName} maxLength={200} onChange={(e) => setCompanyName(e.target.value)} />
+                <Input id="app-company" value={companyName} maxLength={200} readOnly={readOnly} onChange={(e) => setCompanyName(e.target.value)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="app-website">Website</Label>
-                <Input id="app-website" value={websiteUrl} maxLength={300} onChange={(e) => setWebsiteUrl(e.target.value)} />
+                <Input id="app-website" value={websiteUrl} maxLength={300} readOnly={readOnly} onChange={(e) => setWebsiteUrl(e.target.value)} />
               </div>
             </div>
             {application?.logo_url && (
@@ -211,19 +220,19 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
             )}
             <div className="space-y-1">
               <Label htmlFor="app-short">Short description</Label>
-              <Textarea id="app-short" rows={2} value={shortDescription} maxLength={300} onChange={(e) => setShortDescription(e.target.value)} />
+              <Textarea id="app-short" rows={2} value={shortDescription} maxLength={300} readOnly={readOnly} onChange={(e) => setShortDescription(e.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="app-description">Full description</Label>
-              <Textarea id="app-description" rows={5} value={description} maxLength={5000} onChange={(e) => setDescription(e.target.value)} />
+              <Textarea id="app-description" rows={5} value={description} maxLength={5000} readOnly={readOnly} onChange={(e) => setDescription(e.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="app-offer">Offer for HESS members</Label>
-              <Textarea id="app-offer" rows={3} value={memberOffer} maxLength={3000} onChange={(e) => setMemberOffer(e.target.value)} />
+              <Textarea id="app-offer" rows={3} value={memberOffer} maxLength={3000} readOnly={readOnly} onChange={(e) => setMemberOffer(e.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="app-categories">Categories (comma separated)</Label>
-              <Input id="app-categories" value={categories} onChange={(e) => setCategories(e.target.value)} />
+              <Input id="app-categories" value={categories} readOnly={readOnly} onChange={(e) => setCategories(e.target.value)} />
             </div>
           </section>
 
@@ -232,19 +241,19 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="app-sub-name">Name</Label>
-                <Input id="app-sub-name" value={submitterName} maxLength={120} onChange={(e) => setSubmitterName(e.target.value)} />
+                <Input id="app-sub-name" value={submitterName} maxLength={120} readOnly={readOnly} onChange={(e) => setSubmitterName(e.target.value)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="app-sub-title">Title</Label>
-                <Input id="app-sub-title" value={submitterTitle} maxLength={120} onChange={(e) => setSubmitterTitle(e.target.value)} />
+                <Input id="app-sub-title" value={submitterTitle} maxLength={120} readOnly={readOnly} onChange={(e) => setSubmitterTitle(e.target.value)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="app-sub-email">Email (decision is sent here)</Label>
-                <Input id="app-sub-email" type="email" value={submitterEmail} maxLength={255} onChange={(e) => setSubmitterEmail(e.target.value)} />
+                <Input id="app-sub-email" type="email" value={submitterEmail} maxLength={255} readOnly={readOnly} onChange={(e) => setSubmitterEmail(e.target.value)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="app-sub-phone">Phone</Label>
-                <Input id="app-sub-phone" value={submitterPhone} maxLength={40} onChange={(e) => setSubmitterPhone(e.target.value)} />
+                <Input id="app-sub-phone" value={submitterPhone} maxLength={40} readOnly={readOnly} onChange={(e) => setSubmitterPhone(e.target.value)} />
               </div>
             </div>
           </section>
@@ -255,17 +264,19 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
               <p className="text-sm text-muted-foreground">None added — the submitter will be listed as the contact.</p>
             )}
             {contacts.map((contact, index) => (
-              <div key={index} className="grid items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-                <Input aria-label="Contact name" placeholder="Name" value={contact.name} maxLength={120} onChange={(e) => updateContact(index, { name: e.target.value })} />
-                <Input aria-label="Contact title" placeholder="Title" value={contact.title ?? ''} maxLength={120} onChange={(e) => updateContact(index, { title: e.target.value })} />
-                <Input aria-label="Contact email" placeholder="Email" value={contact.email ?? ''} maxLength={255} onChange={(e) => updateContact(index, { email: e.target.value })} />
-                <Input aria-label="Contact phone" placeholder="Phone" value={contact.phone ?? ''} maxLength={40} onChange={(e) => updateContact(index, { phone: e.target.value })} />
-                <Button type="button" variant="ghost" size="sm" className="text-destructive" aria-label="Remove contact" onClick={() => setContacts(contacts.filter((_, i) => i !== index))}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+              <div key={index} className={`grid items-end gap-2 rounded-md border border-border p-3 ${readOnly ? 'sm:grid-cols-4' : 'sm:grid-cols-[1fr_1fr_1fr_1fr_auto]'}`}>
+                <Input aria-label="Contact name" placeholder="Name" value={contact.name} maxLength={120} readOnly={readOnly} onChange={(e) => updateContact(index, { name: e.target.value })} />
+                <Input aria-label="Contact title" placeholder="Title" value={contact.title ?? ''} maxLength={120} readOnly={readOnly} onChange={(e) => updateContact(index, { title: e.target.value })} />
+                <Input aria-label="Contact email" placeholder="Email" value={contact.email ?? ''} maxLength={255} readOnly={readOnly} onChange={(e) => updateContact(index, { email: e.target.value })} />
+                <Input aria-label="Contact phone" placeholder="Phone" value={contact.phone ?? ''} maxLength={40} readOnly={readOnly} onChange={(e) => updateContact(index, { phone: e.target.value })} />
+                {!readOnly && (
+                  <Button type="button" variant="ghost" size="sm" className="text-destructive" aria-label="Remove contact" onClick={() => setContacts(contacts.filter((_, i) => i !== index))}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             ))}
-            {contacts.length < 5 && (
+            {!readOnly && contacts.length < 5 && (
               <Button type="button" variant="outline" size="sm" onClick={() => setContacts([...contacts, { name: '', title: '', email: '', phone: '' }])}>
                 <Plus className="mr-2 h-4 w-4" />
                 Add contact
@@ -287,24 +298,26 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
                     <Button type="button" variant="ghost" size="sm" disabled={downloading === document.file_path} onClick={() => downloadDocument(document)}>
                       <Download className="mr-1 h-4 w-4" />{downloading === document.file_path ? 'Preparing…' : 'Open'}
                     </Button>
-                    <Button type="button" variant="ghost" size="sm" className="text-destructive" aria-label={`Remove document ${index + 1}`} onClick={() => setDocuments(documents.filter((_, i) => i !== index))}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {!readOnly && (
+                      <Button type="button" variant="ghost" size="sm" className="text-destructive" aria-label={`Remove document ${index + 1}`} onClick={() => setDocuments(documents.filter((_, i) => i !== index))}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor={`app-document-title-${index}`}>Document title</Label>
-                    <Input id={`app-document-title-${index}`} value={document.title} maxLength={160} onChange={(event) => updateDocument(index, { title: event.target.value })} />
+                    <Input id={`app-document-title-${index}`} value={document.title} maxLength={160} readOnly={readOnly} onChange={(event) => updateDocument(index, { title: event.target.value })} />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor={`app-document-description-${index}`}>Description (optional)</Label>
-                    <Input id={`app-document-description-${index}`} value={document.description ?? ''} maxLength={300} onChange={(event) => updateDocument(index, { description: event.target.value })} />
+                    <Input id={`app-document-description-${index}`} value={document.description ?? ''} maxLength={300} readOnly={readOnly} onChange={(event) => updateDocument(index, { description: event.target.value })} />
                   </div>
                 </div>
               </div>
             ))}
-            {documents.length < MAX_PARTNER_APPLICATION_DOCUMENTS && (
+            {!readOnly && documents.length < MAX_PARTNER_APPLICATION_DOCUMENTS && (
               <div className="flex items-center gap-3">
                 <Input
                   aria-label="Add application document"
@@ -319,7 +332,9 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
                 {uploading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Upload className="h-4 w-4 shrink-0 text-muted-foreground" />}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">Up to {MAX_PARTNER_APPLICATION_DOCUMENTS} files, 5 MB each. Save changes after adding or removing a document.</p>
+            {!readOnly && (
+              <p className="text-xs text-muted-foreground">Up to {MAX_PARTNER_APPLICATION_DOCUMENTS} files, 5 MB each. Save changes after adding or removing a document.</p>
+            )}
           </section>
 
           <section className="space-y-3">
@@ -333,22 +348,24 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
                 <div className="flex items-end gap-2">
                   <div className="flex-1 space-y-1">
                     <Label htmlFor={`app-reference-institution-${index}`}>Institution name</Label>
-                    <Input id={`app-reference-institution-${index}`} value={reference.institution_name} maxLength={200} onChange={(event) => updateReference(index, { institution_name: event.target.value })} />
+                    <Input id={`app-reference-institution-${index}`} value={reference.institution_name} maxLength={200} readOnly={readOnly} onChange={(event) => updateReference(index, { institution_name: event.target.value })} />
                   </div>
-                  <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label={`Remove institution reference ${index + 1}`} onClick={() => setReferences(references.filter((_, i) => i !== index))}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {!readOnly && (
+                    <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label={`Remove institution reference ${index + 1}`} onClick={() => setReferences(references.filter((_, i) => i !== index))}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <Input aria-label={`Reference ${index + 1} contact name`} placeholder="Contact name (optional)" value={reference.contact_name ?? ''} maxLength={120} onChange={(event) => updateReference(index, { contact_name: event.target.value })} />
-                  <Input aria-label={`Reference ${index + 1} contact title`} placeholder="Contact title (optional)" value={reference.contact_title ?? ''} maxLength={120} onChange={(event) => updateReference(index, { contact_title: event.target.value })} />
-                  <Input aria-label={`Reference ${index + 1} contact email`} type="email" placeholder="Contact email (optional)" value={reference.contact_email ?? ''} maxLength={255} onChange={(event) => updateReference(index, { contact_email: event.target.value })} />
-                  <Input aria-label={`Reference ${index + 1} contact phone`} placeholder="Contact phone (optional)" value={reference.contact_phone ?? ''} maxLength={40} onChange={(event) => updateReference(index, { contact_phone: event.target.value })} />
+                  <Input aria-label={`Reference ${index + 1} contact name`} placeholder="Contact name (optional)" value={reference.contact_name ?? ''} maxLength={120} readOnly={readOnly} onChange={(event) => updateReference(index, { contact_name: event.target.value })} />
+                  <Input aria-label={`Reference ${index + 1} contact title`} placeholder="Contact title (optional)" value={reference.contact_title ?? ''} maxLength={120} readOnly={readOnly} onChange={(event) => updateReference(index, { contact_title: event.target.value })} />
+                  <Input aria-label={`Reference ${index + 1} contact email`} type="email" placeholder="Contact email (optional)" value={reference.contact_email ?? ''} maxLength={255} readOnly={readOnly} onChange={(event) => updateReference(index, { contact_email: event.target.value })} />
+                  <Input aria-label={`Reference ${index + 1} contact phone`} placeholder="Contact phone (optional)" value={reference.contact_phone ?? ''} maxLength={40} readOnly={readOnly} onChange={(event) => updateReference(index, { contact_phone: event.target.value })} />
                 </div>
-                <Textarea aria-label={`Reference ${index + 1} notes`} rows={2} placeholder="Products used, relationship or other notes (optional)" value={reference.notes ?? ''} maxLength={1000} onChange={(event) => updateReference(index, { notes: event.target.value })} />
+                <Textarea aria-label={`Reference ${index + 1} notes`} rows={2} placeholder="Products used, relationship or other notes (optional)" value={reference.notes ?? ''} maxLength={1000} readOnly={readOnly} onChange={(event) => updateReference(index, { notes: event.target.value })} />
               </div>
             ))}
-            {references.length < MAX_PARTNER_APPLICATION_REFERENCES && (
+            {!readOnly && references.length < MAX_PARTNER_APPLICATION_REFERENCES && (
               <Button type="button" variant="outline" size="sm" onClick={() => setReferences([...references, { institution_name: '', contact_name: '', contact_title: '', contact_email: '', contact_phone: '', notes: '' }])}>
                 <Plus className="mr-2 h-4 w-4" />Add institution reference
               </Button>
@@ -357,10 +374,10 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
 
           <section className="space-y-1">
             <Label htmlFor="app-comments">Comments (optional)</Label>
-            <Textarea id="app-comments" rows={4} value={comments} maxLength={3000} onChange={(event) => setComments(event.target.value)} />
+            <Textarea id="app-comments" rows={4} value={comments} maxLength={3000} readOnly={readOnly} onChange={(event) => setComments(event.target.value)} />
           </section>
 
-          {!approved && (
+          {!readOnly && !approved && (
             <section className="space-y-3 rounded-md border border-border bg-muted/40 p-4">
               <h3 className="text-sm font-semibold text-foreground">Decision</h3>
               {application?.requested_level && (
@@ -392,21 +409,27 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
           )}
 
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-            <Button variant="outline" onClick={saveOnly} disabled={busy}>
-              {save.isPending && !review.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save changes
-            </Button>
-            {!approved && (
+            {readOnly ? (
+              <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+            ) : (
               <>
-                <Button variant="destructive" onClick={() => decide('decline')} disabled={busy}>
-                  <XCircle className="mr-2 h-4 w-4" />
-                  Decline
+                <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
+                <Button variant="outline" onClick={saveOnly} disabled={busy}>
+                  {save.isPending && !review.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save changes
                 </Button>
-                <Button onClick={() => decide('approve')} disabled={busy}>
-                  {review.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                  Approve and publish
-                </Button>
+                {!approved && (
+                  <>
+                    <Button variant="destructive" onClick={() => decide('decline')} disabled={busy}>
+                      <XCircle className="mr-2 h-4 w-4" />
+                      Decline
+                    </Button>
+                    <Button onClick={() => decide('approve')} disabled={busy}>
+                      {review.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+                      Approve and publish
+                    </Button>
+                  </>
+                )}
               </>
             )}
           </div>
