@@ -99,7 +99,7 @@ export function ContractInformationTab() {
 
       <Accordion
         type="multiple"
-        defaultValue={['applications', 'contract_partner', 'affiliate', 'application_form']}
+        defaultValue={[]}
         className="space-y-4"
       >
         <AccordionItem value="applications" className={SECTION_CLASS}>
