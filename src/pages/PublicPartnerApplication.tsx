@@ -17,6 +17,8 @@ import {
 } from '@/lib/partnerApplications';
 
 const MAX_LOGO_BYTES = 1024 * 1024;
+const PRICING_DOCUMENT_ID = 'hess-discount-pricing';
+const PRICING_DOCUMENT_TITLE = 'HESS Discount Pricing Structure';
 const SUBMIT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/partner-application-submit`;
 
 const formSchema = z.object({
@@ -60,7 +62,6 @@ export default function PublicPartnerApplication() {
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
-  const [memberOffer, setMemberOffer] = useState('');
   const [categories, setCategories] = useState('');
   const [requestedLevel, setRequestedLevel] = useState<'contract_partner' | 'affiliate' | 'unsure'>('unsure');
   const [logo, setLogo] = useState<File | null>(null);
@@ -70,6 +71,7 @@ export default function PublicPartnerApplication() {
   const [submitterPhone, setSubmitterPhone] = useState('');
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [documents, setDocuments] = useState<DocumentDraft[]>([]);
+  const pricingDocument = documents.find((document) => document.id === PRICING_DOCUMENT_ID);
   const [references, setReferences] = useState<ReferenceDraft[]>([]);
   const [fax, setFax] = useState('');
   const [errors, setErrors] = useState<Errors>({});
@@ -84,10 +86,11 @@ export default function PublicPartnerApplication() {
   const updateReference = (index: number, patch: Partial<ReferenceDraft>) =>
     setReferences(references.map((reference, i) => i === index ? { ...reference, ...patch } : reference));
 
-  const addDocuments = (fileList: FileList | null) => {
+  const addDocuments = (fileList: FileList | null, pricing = false) => {
     const chosen = Array.from(fileList ?? []);
     if (!chosen.length) return;
-    const available = MAX_PARTNER_APPLICATION_DOCUMENTS - documents.length;
+    const retained = pricing ? documents.filter((document) => document.id !== PRICING_DOCUMENT_ID) : documents;
+    const available = MAX_PARTNER_APPLICATION_DOCUMENTS - retained.length;
     if (chosen.length > available) {
       setErrors((current) => ({ ...current, documents: `You can attach up to ${MAX_PARTNER_APPLICATION_DOCUMENTS} documents.` }));
       return;
@@ -100,17 +103,17 @@ export default function PublicPartnerApplication() {
       setErrors((current) => ({ ...current, documents: 'Each document must be 5 MB or smaller.' }));
       return;
     }
-    const total = [...documents.map((document) => document.file), ...chosen].reduce((sum, file) => sum + file.size, 0);
+    const total = [...retained.map((document) => document.file), ...chosen].reduce((sum, file) => sum + file.size, 0);
     if (total > MAX_PARTNER_APPLICATION_TOTAL_DOCUMENT_BYTES) {
       setErrors((current) => ({ ...current, documents: 'Documents may total no more than 15 MB.' }));
       return;
     }
     setDocuments([
-      ...documents,
+      ...retained,
       ...chosen.map((file) => ({
-        id: crypto.randomUUID(),
+        id: pricing ? PRICING_DOCUMENT_ID : crypto.randomUUID(),
         file,
-        title: file.name.replace(/\.[^.]+$/, '').slice(0, 160),
+        title: pricing ? PRICING_DOCUMENT_TITLE : file.name.replace(/\.[^.]+$/, '').slice(0, 160),
         description: '',
       })),
     ]);
@@ -154,7 +157,6 @@ export default function PublicPartnerApplication() {
         companyName,
         shortDescription,
         description,
-        memberOffer,
         websiteUrl,
         categories: [...new Set(categories.split(',').map((c) => c.trim()).filter(Boolean))].slice(0, 8),
         requestedLevel: requestedLevel === 'unsure' ? null : requestedLevel,
@@ -266,8 +268,34 @@ export default function PublicPartnerApplication() {
                   <Textarea id="description" rows={6} value={description} maxLength={5000} placeholder="Products, services and how you work with colleges and universities." onChange={(e) => setDescription(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="memberOffer">Offer for HESS members</Label>
-                  <Textarea id="memberOffer" rows={3} value={memberOffer} maxLength={3000} placeholder="Member pricing, discounts or special terms, if any." onChange={(e) => setMemberOffer(e.target.value)} />
+                  <Label htmlFor="pricing-document">HESS Discount Pricing Structure</Label>
+                  <p id="pricing-document-description" className="text-sm text-muted-foreground">
+                    HESS seldom partners with companies that cannot give our members the best pricing available to private colleges and universities.
+                  </p>
+                  <Input
+                    id="pricing-document"
+                    type="file"
+                    accept={PARTNER_APPLICATION_DOCUMENT_ACCEPT}
+                    aria-describedby="pricing-document-description pricing-document-limits"
+                    onChange={(event) => {
+                      addDocuments(event.target.files, true);
+                      event.currentTarget.value = '';
+                    }}
+                  />
+                  <p id="pricing-document-limits" className="text-xs text-muted-foreground">
+                    PDF, Word, Excel, PowerPoint, PNG, JPG or WebP, up to 5 MB. Counts toward the 5-document and 15 MB total limits.
+                  </p>
+                  {pricingDocument && (
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                      <p className="min-w-0 break-all text-sm text-muted-foreground">
+                        {pricingDocument.file.name} · {formatSize(pricingDocument.file.size)}
+                      </p>
+                      <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label="Remove pricing document" onClick={() => setDocuments(documents.filter((document) => document.id !== PRICING_DOCUMENT_ID))}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                  {fieldError('documents')}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
@@ -368,7 +396,7 @@ export default function PublicPartnerApplication() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {documents.map((document, index) => (
+                {documents.filter((document) => document.id !== PRICING_DOCUMENT_ID).map((document, index) => (
                   <div key={document.id} className="space-y-3 rounded-md border border-border p-3">
                     <div className="flex items-start justify-between gap-3">
                       <p className="min-w-0 break-all text-sm text-muted-foreground">
