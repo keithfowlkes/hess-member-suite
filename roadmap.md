@@ -20,8 +20,8 @@
 - [x] Move Your Cohort Information into the new page as a tab component
 - [x] Replace the dashboard revenue block with an inline revenue-breakdown tab
 - [x] Verify five role-access cases, navigation references, and preview compilation
-- [ ] Restrict the menu, direct page access, both tabs, and revenue loading to board-role users only
-- [ ] Exclude Stripe card clearing fees from annual fees in every Total Revenue Breakdown view
+- [x] Restrict the menu, direct page access, both tabs, and revenue loading to board-role users only
+- [x] Exclude Stripe card clearing fees from annual fees in every Total Revenue Breakdown view
 - [ ] Signed-in Board of Directors walkthrough — unavailable because this user-managed Supabase backend cannot mint a sandbox session
 
 ## Meeting polls

@@ -3413,12 +3413,6 @@ export default function MembershipFees() {
             if (!drilldownType) return null;
             const activeOrgs = organizations.filter(o => o.membership_status === 'active');
 
-            // Compute paid revenue from invoices marked paid
-            const paidRevenue = invoices
-              .filter((inv: any) => inv.status === 'paid')
-              .reduce((sum: number, inv: any) => sum + Number(inv.prorated_amount ?? inv.amount ?? 0), 0);
-            const outstanding = Math.max(stats.totalRevenue - paidRevenue, 0);
-
             // Determine which orgs have a paid invoice (any period)
             const paidOrgIds = new Set(
               invoices.filter((inv: any) => inv.status === 'paid').map((inv: any) => inv.organization_id)
