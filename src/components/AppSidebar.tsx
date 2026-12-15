@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { getBoardOfDirectorsAccess } from '@/lib/boardOfDirectors';
+import { MENU_CUSTOMIZATION_KEY, applyMenuCustomization, parseMenuCustomization } from '@/lib/menuCustomization';
 import { useState, useEffect } from 'react';
 import {
   Sidebar,
@@ -173,40 +174,46 @@ export function AppSidebar() {
   console.log('Sidebar render - isAdmin:', isAdmin, 'isViewingAsAdmin:', isViewingAsAdmin);
   
   const adminItems = [
-    { title: 'Master Dashboard', url: '/dashboard', icon: Home },
-    { title: 'Member Organizations', url: '/members', icon: Users },
-    { title: 'User Messages', url: '/user-messages', icon: MessageSquare, badge: unreadMessageCount },
-    ...(boardAccess.canViewPage ? [{ title: 'Board of Directors', url: '/board-of-directors', icon: Landmark }] : []),
-    { title: 'Member Analytics', url: '/dashboards', icon: BarChart3 },
-    { title: 'Member Security', url: '/admin-security', icon: ShieldCheck },
-    { title: 'Surveys', url: '/admin/surveys', icon: FileQuestion },
-    { title: 'Business Partners', url: '/admin/partners', icon: Handshake },
-    { title: 'Membership Fees', url: '/membership-fees', icon: Building2 },
-    { title: 'Organization Profile', url: '/profile', icon: User },
-    { title: 'Settings', url: '/settings', icon: Settings },
+    { title: 'Master Dashboard', url: '/dashboard', id: 'dashboard', icon: Home },
+    { title: 'Member Organizations', url: '/members', id: 'members', icon: Users },
+    { title: 'User Messages', url: '/user-messages', id: 'user-messages', icon: MessageSquare, badge: unreadMessageCount },
+    ...(boardAccess.canViewPage ? [{ title: 'Board of Directors', url: '/board-of-directors', id: 'board', icon: Landmark }] : []),
+    { title: 'Member Analytics', url: '/dashboards', id: 'analytics', icon: BarChart3 },
+    { title: 'Member Security', url: '/admin-security', id: 'security', icon: ShieldCheck },
+    { title: 'Surveys', url: '/admin/surveys', id: 'surveys', icon: FileQuestion },
+    { title: 'Business Partners', url: '/admin/partners', id: 'partners', icon: Handshake },
+    { title: 'Membership Fees', url: '/membership-fees', id: 'fees', icon: Building2 },
+    { title: 'Organization Profile', url: '/profile', id: 'profile', icon: User },
+    { title: 'Settings', url: '/settings', id: 'settings', icon: Settings },
   ];
 
   const memberItems = [
-    { title: 'Dashboard', url: '/', icon: Home },
-    { title: 'HESS Member Information', url: '/research-dashboard', icon: Search },
-    { title: 'Member Analytics', url: '/member-analytics', icon: BarChart3 },
-    { title: 'Member Security', url: '/member-security', icon: ShieldCheck },
-    { title: 'Business Partners', url: '/partners', icon: Handshake },
-    { title: 'Member Map', url: '/public-map', icon: Map },
-    { title: 'Surveys', url: '/surveys', icon: FileQuestion },
+    { title: 'Dashboard', url: '/', id: 'dashboard', icon: Home },
+    { title: 'HESS Member Information', url: '/research-dashboard', id: 'member-info', icon: Search },
+    { title: 'Member Analytics', url: '/member-analytics', id: 'analytics', icon: BarChart3 },
+    { title: 'Member Security', url: '/member-security', id: 'security', icon: ShieldCheck },
+    { title: 'Business Partners', url: '/partners', id: 'partners', icon: Handshake },
+    { title: 'Member Map', url: '/public-map', id: 'map', icon: Map },
+    { title: 'Surveys', url: '/surveys', id: 'surveys', icon: FileQuestion },
   ];
 
   // Add conditional menu items
   if (showMemberFeeInfo) {
-    memberItems.push({ title: 'My Invoices', url: '/invoices', icon: FileText });
+    memberItems.push({ title: 'My Invoices', url: '/invoices', id: 'invoices', icon: FileText });
   }
   
   // Only users explicitly assigned the board role see this menu item.
   if (!isViewingAsAdmin && boardAccess.canViewPage) {
-    memberItems.push({ title: 'Board of Directors', url: '/board-of-directors', icon: Landmark });
+    memberItems.push({ title: 'Board of Directors', url: '/board-of-directors', id: 'board', icon: Landmark });
   }
 
-  const items = isViewingAsAdmin ? adminItems : memberItems;
+  // Names and order chosen in System Settings → Menu Items.
+  const menuCustomization = parseMenuCustomization(
+    systemSettings?.find(s => s.setting_key === MENU_CUSTOMIZATION_KEY)?.setting_value,
+  );
+  const items = isViewingAsAdmin
+    ? applyMenuCustomization(adminItems, menuCustomization.admin)
+    : applyMenuCustomization(memberItems, menuCustomization.member);
   const isCollapsed = state === 'collapsed';
   
   const isActive = (path: string) => location.pathname === path;
@@ -243,14 +250,14 @@ export function AppSidebar() {
             <SidebarMenu>
               {items.map((item) => {
                 const Icon = item.icon;
-                const showMasterDashboardBadge = isViewingAsAdmin && item.title === 'Master Dashboard' && totalPendingActions > 0;
-                const showUserMessagesBadge = isViewingAsAdmin && item.title === 'User Messages' && (item as any).badge > 0;
-                const showSurveysBadge = !isViewingAsAdmin && item.title === 'Surveys' && unansweredSurveysCount > 0;
+                const showMasterDashboardBadge = isViewingAsAdmin && item.id === 'dashboard' && totalPendingActions > 0;
+                const showUserMessagesBadge = isViewingAsAdmin && item.id === 'user-messages' && (item as any).badge > 0;
+                const showSurveysBadge = !isViewingAsAdmin && item.id === 'surveys' && unansweredSurveysCount > 0;
                 // Cohort interest notifications now live inside Board of Directors.
-                const showCohortBadge = isViewingAsAdmin && item.title === 'Board of Directors' && partnerInterestCount > 0;
+                const showCohortBadge = isViewingAsAdmin && item.id === 'board' && partnerInterestCount > 0;
                 
                 return (
-                  <SidebarMenuItem key={item.title}>
+                  <SidebarMenuItem key={item.id}>
                     <SidebarMenuButton asChild>
                        <NavLink 
                          to={item.url} 

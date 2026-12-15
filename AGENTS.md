@@ -22,3 +22,6 @@
 - Submitted text is stored as plain text and turned into escaped HTML only at approval (`textToHtml`); logos are accepted only as verified PNG/JPG/WebP bytes. Why: untrusted visitors must not inject markup into member-facing listings.
 - "Contract partner" vs "affiliate" is derived from the partnership level name by `partnerLevelKind` in `src/lib/partnerApplications.ts`, mirrored in `supabase/functions/_shared/partner-applications.ts`; change both together. Why: the board listing and the approval service must classify levels the same way.
 - The Contract Information tab follows the Board of Directors rule (explicit `board_member`); the review queue inside it renders only for admins. Why: board members see contracts, only admins decide applications.
+
+## Side menu
+- Menu items carry permanent `id`s defined in `src/lib/menuCustomization.ts`; badges, keys and saved customizations refer to ids, never titles. A new sidebar item must be added to `MENU_DEFAULTS` there too. Why: admins rename and reorder items (System Settings → Menu Items, `system_settings.menu_customization`), so titles are not stable, and customization only changes names and order, never who can see an item.

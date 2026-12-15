@@ -37,6 +37,7 @@ import { EmailDesignManager } from '@/components/EmailDesignManager';
 import { IntegrationsManagement } from '@/components/IntegrationsManagement';
 import { StripeSettings } from '@/components/StripeSettings';
 import { HelpModal } from '@/components/HelpModal';
+import { MenuCustomizationManager } from '@/components/MenuCustomizationManager';
 import { supabase } from '@/integrations/supabase/client';
 import { 
   Users, 
@@ -63,7 +64,8 @@ import {
   Image as ImageIcon,
   Palette,
   Share2,
-  CreditCard
+  CreditCard,
+  ListOrdered
 } from 'lucide-react';
 
 const availableSections = [
@@ -677,7 +679,8 @@ export default function Settings() {
                       { id: 'security', label: 'Security Settings', icon: Shield, description: 'Authentication and security' },
                       { id: 'messaging', label: 'Messaging Config', icon: Mail, description: 'Email and notifications' },
                       { id: 'integrations', label: 'Integrations', icon: Share2, description: 'External apps and inbound payments' },
-                      { id: 'online_payments', label: 'Online Payments', icon: CreditCard, description: 'Configure Stripe payments for members' }
+                      { id: 'online_payments', label: 'Online Payments', icon: CreditCard, description: 'Configure Stripe payments for members' },
+                      { id: 'menus', label: 'Menu Items', icon: ListOrdered, description: 'Rename and reorder menu items' }
                     ].map((section) => (
                       <button
                         key={section.id}
@@ -1414,6 +1417,8 @@ export default function Settings() {
                     <IntegrationsManagement />
                   </div>
                 )}
+
+                {activeSection === 'menus' && <MenuCustomizationManager />}
 
                 {activeSection === 'online_payments' && (
                   <div className="space-y-6">
