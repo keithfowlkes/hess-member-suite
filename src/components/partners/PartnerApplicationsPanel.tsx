@@ -45,7 +45,7 @@ const formatDate = (iso: string) =>
  * Applications sent through the public form. Administrators manage them here;
  * with readOnly (the Board of Directors view) it only lists them with their status.
  */
-export function PartnerApplicationsPanel({ readOnly = false }: { readOnly?: boolean }) {
+export function PartnerApplicationsPanel({ readOnly = false, hideHeading = false }: { readOnly?: boolean; hideHeading?: boolean }) {
   const { toast } = useToast();
   const { data: applications = [], isLoading, error } = usePartnerApplications();
   const remove = useDeletePartnerApplication();
@@ -75,36 +75,40 @@ export function PartnerApplicationsPanel({ readOnly = false }: { readOnly?: bool
   };
 
   return (
-    <Card>
-      <CardHeader className="gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <CardTitle>Partner Applications</CardTitle>
-            <CardDescription>
-              {readOnly
-                ? 'Applications from prospective partners and where each one stands. Administrators manage and decide them.'
-                : 'Review applications from the public form. Approving one publishes it in the Business Partners listings.'}
-            </CardDescription>
+    <Card className={hideHeading ? 'border-0 shadow-none' : undefined}>
+      <CardHeader className={hideHeading ? 'gap-3 px-0 pt-0' : 'gap-3'}>
+        {(!hideHeading || !readOnly) && (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            {!hideHeading && (
+              <div className="min-w-0">
+                <CardTitle>Partner Applications</CardTitle>
+                <CardDescription>
+                  {readOnly
+                    ? 'Applications from prospective partners and where each one stands. Administrators manage and decide them.'
+                    : 'Review applications from the public form. Approving one publishes it in the Business Partners listings.'}
+                </CardDescription>
+              </div>
+            )}
+            {!readOnly && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={copyLink}>
+                  <Copy className="mr-2 h-4 w-4" />
+                  Copy application link
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={PUBLIC_PARTNER_APPLICATION_URL} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    Open form
+                  </a>
+                </Button>
+                <Button size="sm" onClick={() => setDialog({ application: null })}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add application
+                </Button>
+              </div>
+            )}
           </div>
-          {!readOnly && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={copyLink}>
-              <Copy className="mr-2 h-4 w-4" />
-              Copy application link
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <a href={PUBLIC_PARTNER_APPLICATION_URL} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="mr-2 h-4 w-4" />
-                Open form
-              </a>
-            </Button>
-            <Button size="sm" onClick={() => setDialog({ application: null })}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add application
-            </Button>
-          </div>
-          )}
-        </div>
+        )}
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filter applications">
           {(['pending', 'approved', 'declined', 'all'] as Filter[]).map((value) => (
             <Button
@@ -118,7 +122,7 @@ export function PartnerApplicationsPanel({ readOnly = false }: { readOnly?: bool
           ))}
         </div>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className={hideHeading ? 'space-y-3 px-0 pb-0' : 'space-y-3'}>
         {isLoading ? (
           <div className="h-24 animate-pulse rounded-md bg-muted" />
         ) : error ? (

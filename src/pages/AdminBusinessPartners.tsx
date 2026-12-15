@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
   DndContext,
   DragEndEvent,
@@ -34,7 +33,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { PartnerApplicationsPanel } from '@/components/partners/PartnerApplicationsPanel';
 import { usePartnerApplications } from '@/hooks/usePartnerApplications';
 import { isPendingPartnerApplication } from '@/lib/partnerApplications';
@@ -58,8 +57,6 @@ export default function AdminBusinessPartners() {
   const reorderPartners = useReorderBusinessPartners();
   const { data: applications = [] } = usePartnerApplications(isAdmin);
   const pendingApplications = applications.filter((a) => isPendingPartnerApplication(a.status)).length;
-  const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'applications' ? 'applications' : 'partners';
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [levelsOpen, setLevelsOpen] = useState(false);
@@ -153,134 +150,134 @@ export default function AdminBusinessPartners() {
               </div>
             </div>
 
-            <Tabs
-              value={activeTab}
-              onValueChange={(tab) => setSearchParams({ tab }, { replace: true })}
-              className="w-full"
-            >
-              <TabsList>
-                <TabsTrigger value="partners">Partners</TabsTrigger>
-                <TabsTrigger value="applications">
-                  Applications{pendingApplications > 0 ? ` (${pendingApplications})` : ''}
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="applications" className="mt-6">
-                <PartnerApplicationsPanel />
-              </TabsContent>
-              <TabsContent value="partners" className="mt-6 space-y-6">
-            {isLoading ? (
-              <Card className="h-40 animate-pulse bg-muted/50" />
-            ) : partners.length === 0 ? (
-              <Card>
-                <CardContent className="py-12 text-center space-y-4">
-                  <p className="text-muted-foreground">No business partners have been added yet.</p>
-                  <Button onClick={openNew}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Create your first partner
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                modifiers={[restrictToVerticalAxis]}
-                onDragEnd={handleDragEnd}
-              >
-                <p className="text-sm text-muted-foreground">
-                  Drag the handle on the left of each partner to set the order shown to members.
-                </p>
-                <SortableContext items={ordered.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-                  <div className="space-y-3">
-                    {ordered.map((partner) => (
-                  <SortablePartnerItem key={partner.id} id={partner.id}>
-                    <CardContent className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4 p-4 pl-0">
-                      <div className="h-12 w-20 sm:h-14 sm:w-24 shrink-0 rounded border border-border bg-card flex items-center justify-center overflow-hidden">
-                        {partner.logo_url ? (
-                          <img src={partner.logo_url} alt="" className="max-h-12 max-w-[85%] object-contain" />
-                        ) : (
-                          <Building2 className="h-5 w-5 text-muted-foreground" />
-                        )}
-                      </div>
+            <Accordion type="multiple" defaultValue={['applications', 'partners']} className="w-full space-y-4">
+              <AccordionItem value="applications" className="rounded-lg border bg-card px-4 sm:px-6">
+                <AccordionTrigger className="gap-4 text-left text-lg font-semibold hover:no-underline">
+                  Partner Applications{pendingApplications > 0 ? ` (${pendingApplications} pending)` : ''}
+                </AccordionTrigger>
+                <AccordionContent className="pb-6">
+                  <PartnerApplicationsPanel hideHeading />
+                </AccordionContent>
+              </AccordionItem>
 
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <button
-                            className="font-semibold text-foreground hover:text-primary transition-colors"
-                            onClick={() => openEdit(partner)}
-                          >
-                            {partner.name}
-                          </button>
-                          <Badge variant={partner.is_published ? 'default' : 'secondary'}>
-                            {partner.is_published ? 'Published' : 'Draft'}
-                          </Badge>
-                          {partner.is_featured && (
-                            <Badge variant="outline" className="gap-1">
-                              <Star className="h-3 w-3" />
-                              Featured
-                            </Badge>
-                          )}
-                          <PartnerLevelBadge levelId={partner.partnership_level_id} size="sm" />
+              <AccordionItem value="partners" className="rounded-lg border bg-card px-4 sm:px-6">
+                <AccordionTrigger className="gap-4 text-left text-lg font-semibold hover:no-underline">
+                  Partners ({partners.length})
+                </AccordionTrigger>
+                <AccordionContent className="space-y-6 pb-6">
+                  {isLoading ? (
+                    <Card className="h-40 animate-pulse bg-muted/50" />
+                  ) : partners.length === 0 ? (
+                    <Card>
+                      <CardContent className="space-y-4 py-12 text-center">
+                        <p className="text-muted-foreground">No business partners have been added yet.</p>
+                        <Button onClick={openNew}>
+                          <Plus className="mr-2 h-4 w-4" />
+                          Create your first partner
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={closestCenter}
+                      modifiers={[restrictToVerticalAxis]}
+                      onDragEnd={handleDragEnd}
+                    >
+                      <p className="text-sm text-muted-foreground">
+                        Drag the handle on the left of each partner to set the order shown to members.
+                      </p>
+                      <SortableContext items={ordered.map((p) => p.id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-3">
+                          {ordered.map((partner) => (
+                            <SortablePartnerItem key={partner.id} id={partner.id}>
+                              <CardContent className="flex flex-col gap-3 p-4 pl-0 md:flex-row md:items-center md:gap-4">
+                                <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-card sm:h-14 sm:w-24">
+                                  {partner.logo_url ? (
+                                    <img src={partner.logo_url} alt="" className="max-h-12 max-w-[85%] object-contain" />
+                                  ) : (
+                                    <Building2 className="h-5 w-5 text-muted-foreground" />
+                                  )}
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      className="font-semibold text-foreground transition-colors hover:text-primary"
+                                      onClick={() => openEdit(partner)}
+                                    >
+                                      {partner.name}
+                                    </button>
+                                    <Badge variant={partner.is_published ? 'default' : 'secondary'}>
+                                      {partner.is_published ? 'Published' : 'Draft'}
+                                    </Badge>
+                                    {partner.is_featured && (
+                                      <Badge variant="outline" className="gap-1">
+                                        <Star className="h-3 w-3" />
+                                        Featured
+                                      </Badge>
+                                    )}
+                                    <PartnerLevelBadge levelId={partner.partnership_level_id} size="sm" />
+                                  </div>
+                                  <p className="truncate text-sm text-muted-foreground">
+                                    /partners/{partner.slug}
+                                    {partner.short_description ? ` · ${partner.short_description}` : ''}
+                                  </p>
+                                </div>
+
+                                <div className="flex shrink-0 flex-wrap items-center gap-1">
+                                  <Button variant="ghost" size="sm" onClick={() => togglePublished(partner)}>
+                                    {partner.is_published ? (
+                                      <>
+                                        <EyeOff className="mr-1 h-4 w-4" />
+                                        Unpublish
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Eye className="mr-1 h-4 w-4" />
+                                        Publish
+                                      </>
+                                    )}
+                                  </Button>
+                                  <Button variant="ghost" size="sm" onClick={() => openEdit(partner)}>
+                                    <Pencil className="mr-1 h-4 w-4" />
+                                    Edit
+                                  </Button>
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                      <AlertDialogHeader>
+                                        <AlertDialogTitle>Delete partner</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                          Remove "{partner.name}" along with its contacts and documents? This cannot be undone.
+                                        </AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction
+                                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                          onClick={() => deletePartner.mutate(partner.id)}
+                                        >
+                                          Delete
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                </div>
+                              </CardContent>
+                            </SortablePartnerItem>
+                          ))}
                         </div>
-                        <p className="text-sm text-muted-foreground truncate">
-                          /partners/{partner.slug}
-                          {partner.short_description ? ` · ${partner.short_description}` : ''}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1 shrink-0">
-                        <Button variant="ghost" size="sm" onClick={() => togglePublished(partner)}>
-                          {partner.is_published ? (
-                            <>
-                              <EyeOff className="h-4 w-4 mr-1" />
-                              Unpublish
-                            </>
-                          ) : (
-                            <>
-                              <Eye className="h-4 w-4 mr-1" />
-                              Publish
-                            </>
-                          )}
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => openEdit(partner)}>
-                          <Pencil className="h-4 w-4 mr-1" />
-                          Edit
-                        </Button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Delete partner</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                Remove "{partner.name}" along with its contacts and documents? This cannot be
-                                undone.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
-                              <AlertDialogAction
-                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                onClick={() => deletePartner.mutate(partner.id)}
-                              >
-                                Delete
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </div>
-                    </CardContent>
-                  </SortablePartnerItem>
-                    ))}
-                  </div>
-                </SortableContext>
-              </DndContext>
-            )}
-              </TabsContent>
-            </Tabs>
+                      </SortableContext>
+                    </DndContext>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </div>
         </main>
       </div>

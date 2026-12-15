@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Building2, Copy, ExternalLink } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PartnerApplicationsPanel } from '@/components/partners/PartnerApplicationsPanel';
 import { useAuth } from '@/hooks/useAuth';
@@ -15,17 +15,19 @@ import {
   type PartnerLevelKind,
 } from '@/lib/partnerApplications';
 
+const SECTION_CLASS = 'rounded-lg border bg-card px-4 sm:px-6';
+
 function PartnerSection({ kind, partners }: { kind: PartnerLevelKind; partners: BusinessPartner[] }) {
   const title = kind === 'contract_partner' ? 'Business Contract Partners' : 'Business Affiliates';
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title} ({partners.length})</CardTitle>
-        <CardDescription>
+    <AccordionItem value={kind} className={SECTION_CLASS}>
+      <AccordionTrigger className="gap-4 text-left text-lg font-semibold hover:no-underline">
+        {title} ({partners.length})
+      </AccordionTrigger>
+      <AccordionContent className="pb-6">
+        <p className="mb-4 text-sm text-muted-foreground">
           Current partners listed at the {PARTNER_LEVEL_LABELS[kind]} level.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+        </p>
         {partners.length === 0 ? (
           <p className="text-sm text-muted-foreground">No partners are listed at this level.</p>
         ) : (
@@ -67,8 +69,8 @@ function PartnerSection({ kind, partners }: { kind: PartnerLevelKind; partners: 
             </Table>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </AccordionContent>
+    </AccordionItem>
   );
 }
 
@@ -97,51 +99,68 @@ export function ContractInformationTab() {
         </p>
       </div>
 
-      {partnersLoading || levelsLoading ? (
-        <div className="space-y-4" aria-label="Loading contract information">
-          <div className="h-40 animate-pulse rounded-md bg-muted" />
-          <div className="h-40 animate-pulse rounded-md bg-muted" />
-        </div>
-      ) : (
-        <>
-          <PartnerSection kind="contract_partner" partners={groups.contract_partner} />
-          <PartnerSection kind="affiliate" partners={groups.affiliate} />
-        </>
-      )}
+      <Accordion
+        type="multiple"
+        defaultValue={['applications', 'contract_partner', 'affiliate', 'application_form']}
+        className="space-y-4"
+      >
+        <AccordionItem value="applications" className={SECTION_CLASS}>
+          <AccordionTrigger className="gap-4 text-left text-lg font-semibold hover:no-underline">
+            Partner Applications
+          </AccordionTrigger>
+          <AccordionContent className="pb-6">
+            <p className="mb-4 text-sm text-muted-foreground">
+              Applications from prospective partners and where each one stands. Administrators manage and decide them.
+            </p>
+            <PartnerApplicationsPanel readOnly hideHeading />
+            {isAdmin && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                To update a status, approve or decline, go to{' '}
+                <Link to="/admin/partners?tab=applications" className="text-primary hover:underline">
+                  Admin → Business Partners → Applications
+                </Link>
+                .
+              </p>
+            )}
+          </AccordionContent>
+        </AccordionItem>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Partner application form</CardTitle>
-          <CardDescription>
-            Share this public page with prospective partners. Submissions wait for administrator approval before
-            anything is listed.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2">
-          <code className="min-w-0 break-all rounded bg-muted px-2 py-1 text-sm">{PUBLIC_PARTNER_APPLICATION_URL}</code>
-          <Button variant="outline" size="sm" onClick={copyLink}>
-            <Copy className="mr-2 h-4 w-4" />
-            Copy link
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <a href={PUBLIC_PARTNER_APPLICATION_URL} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="mr-2 h-4 w-4" />
-              Open form
-            </a>
-          </Button>
-        </CardContent>
-      </Card>
+        {partnersLoading || levelsLoading ? (
+          <div className="space-y-4" aria-label="Loading contract information">
+            <div className="h-20 animate-pulse rounded-md bg-muted" />
+            <div className="h-20 animate-pulse rounded-md bg-muted" />
+          </div>
+        ) : (
+          <>
+            <PartnerSection kind="contract_partner" partners={groups.contract_partner} />
+            <PartnerSection kind="affiliate" partners={groups.affiliate} />
+          </>
+        )}
 
-      <PartnerApplicationsPanel readOnly />
-      {isAdmin && (
-        <p className="text-sm text-muted-foreground">
-          To update a status, approve or decline, go to{' '}
-          <Link to="/admin/partners?tab=applications" className="text-primary hover:underline">
-            Admin → Business Partners → Applications
-          </Link>
-          .
-        </p>
-      )}
+        <AccordionItem value="application_form" className={SECTION_CLASS}>
+          <AccordionTrigger className="gap-4 text-left text-lg font-semibold hover:no-underline">
+            Partner application form
+          </AccordionTrigger>
+          <AccordionContent className="pb-6">
+            <p className="mb-4 text-sm text-muted-foreground">
+              Share this public page with prospective partners. Submissions wait for administrator approval before anything is listed.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 break-all rounded bg-muted px-2 py-1 text-sm">{PUBLIC_PARTNER_APPLICATION_URL}</code>
+              <Button variant="outline" size="sm" onClick={copyLink}>
+                <Copy className="mr-2 h-4 w-4" />
+                Copy link
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <a href={PUBLIC_PARTNER_APPLICATION_URL} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="mr-2 h-4 w-4" />
+                  Open form
+                </a>
+              </Button>
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
     </div>
   );
 }
