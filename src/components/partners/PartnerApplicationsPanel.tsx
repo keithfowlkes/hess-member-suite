@@ -29,12 +29,12 @@ import {
 import { PartnerApplicationDialog } from './PartnerApplicationDialog';
 
 const FILTER_LABEL: Record<Filter, string> = { pending: 'Pending', approved: 'Approved', declined: 'Declined', all: 'All' };
-const STATUS_VARIANT: Record<PartnerApplicationStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  pending: 'secondary',
-  researching: 'outline',
-  in_negotiations: 'outline',
-  approved: 'default',
-  declined: 'destructive',
+const STATUS_CLASS: Record<PartnerApplicationStatus, string> = {
+  pending: 'border-yellow-200 bg-yellow-500/10 text-yellow-700',
+  researching: 'border-blue-200 bg-blue-500/10 text-blue-700',
+  in_negotiations: 'border-purple-200 bg-purple-500/10 text-purple-700',
+  approved: 'border-green-200 bg-green-500/10 text-green-700',
+  declined: 'border-red-200 bg-red-500/10 text-red-700',
 };
 type Filter = 'pending' | 'approved' | 'declined' | 'all';
 
@@ -140,7 +140,13 @@ export function PartnerApplicationsPanel({ readOnly = false, hideHeading = false
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-foreground">{application.company_name}</span>
-                  <Badge variant={STATUS_VARIANT[application.status]}>{STATUS_LABEL[application.status]}</Badge>
+                  <Badge
+                    variant="outline"
+                    className={STATUS_CLASS[application.status]}
+                    data-testid="partner-application-status"
+                  >
+                    {STATUS_LABEL[application.status]}
+                  </Badge>
                   {application.status === 'approved' && application.approved_level && (
                     <Badge variant="outline">{PARTNER_LEVEL_LABELS[application.approved_level]}</Badge>
                   )}
