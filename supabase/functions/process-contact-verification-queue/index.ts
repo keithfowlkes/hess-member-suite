@@ -9,6 +9,10 @@ const corsHeaders = {
 const MAX_PER_RUN = 3;
 const MAX_ATTEMPTS = 3;
 
+function needsReplacementContact(status: string): boolean {
+  return status === "UNVERIFIED" || status === "NOT_FOUND" || status === "UNKNOWN";
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -31,7 +35,7 @@ Deno.serve(async (req) => {
   const processItem = async (item: { id: string; organization_id: string; attempts: number; queued_by: string | null }) => {
     const { data: org } = await db
       .from("organizations")
-      .select("id, name, contact_person_id, profiles:contact_person_id(first_name, last_name, primary_contact_title)")
+      .select("id, name, website, contact_person_id, profiles:contact_person_id(first_name, last_name, primary_contact_title)")
       .eq("id", item.organization_id)
       .maybeSingle();
     const p: any = (org as any)?.profiles;
@@ -48,6 +52,7 @@ Deno.serve(async (req) => {
         firstName: p.first_name,
         lastName: p.last_name,
         title: p.primary_contact_title || null,
+        organizationWebsite: org.website || null,
       }),
     });
 
@@ -107,7 +112,31 @@ Deno.serve(async (req) => {
       notes,
       verified_by: item.queued_by,
       verified_at: new Date().toISOString(),
+      replacement_report: null,
+      replacement_checked_at: null,
     }, { onConflict: "organization_id" });
+
+    if (needsReplacementContact(status)) {
+      try {
+        const replacementRes = await fetch(`${url}/functions/v1/find-replacement-contact`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}`, apikey: anonKey },
+          body: JSON.stringify({
+            organizationId: org.id,
+            organizationName: org.name,
+            contactName: `${p.first_name} ${p.last_name}`.trim(),
+            contactTitle,
+            organizationWebsite: org.website || null,
+          }),
+        });
+        if (!replacementRes.ok) {
+          console.warn(`Replacement search failed for ${org.name}: HTTP ${replacementRes.status}`);
+        }
+      } catch (replacementError) {
+        console.warn(`Replacement search failed for ${org.name}:`, replacementError);
+      }
+    }
+
     await db.from("contact_verification_queue").delete().eq("id", item.id);
     return 1;
   };

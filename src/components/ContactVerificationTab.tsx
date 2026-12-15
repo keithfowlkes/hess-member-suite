@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { BadgeCheck, Download, Loader2, Play, Search, Square, ExternalLink } from 'lucide-react';
+import { ReplacementContactModal } from '@/components/ReplacementContactModal';
+import { needsReplacementContact } from '@/lib/contactVerification';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import type { Organization } from '@/hooks/useMembers';
@@ -61,6 +63,7 @@ export function ContactVerificationTab({ organizations }: { organizations: Organ
   const [filter, setFilter] = useState<'all' | 'verified' | 'not_verified' | 'never'>('all');
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0, current: '' });
+  const [replacementOrg, setReplacementOrg] = useState<Organization | null>(null);
   const stopRef = useRef(false);
 
   const rows = useMemo(() => organizations
@@ -103,6 +106,7 @@ export function ContactVerificationTab({ organizations }: { organizations: Organ
         firstName: p.first_name,
         lastName: p.last_name,
         title: p.primary_contact_title || null,
+        organizationWebsite: org.website || null,
       },
     });
     if (error) throw error;
@@ -137,8 +141,31 @@ export function ContactVerificationTab({ organizations }: { organizations: Organ
       notes,
       verified_by: auth.user?.id || null,
       verified_at: new Date().toISOString(),
+      replacement_report: null,
+      replacement_checked_at: null,
     }, { onConflict: 'organization_id' });
     if (saveError) throw saveError;
+
+    let replacementError: string | null = null;
+    if (needsReplacementContact(status)) {
+      try {
+        const { data, error } = await supabase.functions.invoke('find-replacement-contact', {
+          body: {
+            organizationId: org.id,
+            organizationName: org.name,
+            contactName,
+            contactTitle,
+            organizationWebsite: org.website || null,
+          },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+      } catch (err: any) {
+        replacementError = err?.message || String(err);
+        console.warn(`Replacement search failed for ${org.name}:`, replacementError);
+      }
+    }
+    return { status, replacementError };
   };
 
   const runBatch = async (targets: Organization[]) => {
@@ -291,10 +318,16 @@ export function ContactVerificationTab({ organizations }: { organizations: Organ
     setRunning(true);
     setProgress({ done: 0, total: 1, current: org.name });
     try {
-      await verifyOne(org);
+      const result = await verifyOne(org);
       await (supabase as any).from('contact_verification_queue').delete().eq('organization_id', org.id);
       qc.invalidateQueries({ queryKey: ['contact-verification-queue'] });
-      toast.success(`Verified ${org.name}`);
+      if (result.replacementError) {
+        toast.warning(`${org.name} was checked, but the replacement search failed: ${result.replacementError}`);
+      } else if (needsReplacementContact(result.status)) {
+        toast.success(`${org.name} checked — current-contact suggestions updated`);
+      } else {
+        toast.success(`Verified ${org.name}`);
+      }
     } catch (err: any) {
       toast.error(`Verification failed for ${org.name}: ${err?.message || err}`);
     } finally {
@@ -428,23 +461,27 @@ export function ContactVerificationTab({ organizations }: { organizations: Organ
       </div>
 
       <div className="rounded-md border overflow-x-auto">
-        <Table className="min-w-[900px]">
+        <Table className="min-w-[1180px]">
           <TableHeader>
             <TableRow>
               <TableHead>Organization</TableHead>
               <TableHead>Primary Contact</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Found Title / Summary</TableHead>
+              <TableHead>Suggested Current Contact</TableHead>
               <TableHead>Checked</TableHead>
               <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-6">Loading…</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="text-center py-6">Loading…</TableCell></TableRow>
             ) : visible.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center py-6 text-muted-foreground">No organizations match.</TableCell></TableRow>
-            ) : visible.map(({ org, v, state }) => (
+              <TableRow><TableCell colSpan={7} className="text-center py-6 text-muted-foreground">No organizations match.</TableCell></TableRow>
+            ) : visible.map(({ org, v, state }) => {
+              const candidate = v?.replacement_report?.candidates?.[0];
+              const showReplacement = !!v && state !== 'stale' && needsReplacementContact(v?.status);
+              return (
               <TableRow key={org.id}>
                 <TableCell className="font-medium">{org.name}</TableCell>
                 <TableCell>
@@ -473,6 +510,33 @@ export function ContactVerificationTab({ organizations }: { organizations: Organ
                     </>
                   ) : <span className="text-xs text-muted-foreground">—</span>}
                 </TableCell>
+                <TableCell className="max-w-xs">
+                  {showReplacement ? (
+                    <div className="space-y-1">
+                      {candidate ? (
+                        <>
+                          <div className="text-sm font-medium">{candidate.name}</div>
+                          {candidate.title && <div className="text-xs text-muted-foreground">{candidate.title}</div>}
+                          {candidate.email ? (
+                            <a href={`mailto:${candidate.email}`} className="block text-xs text-primary hover:underline break-all">{candidate.email}</a>
+                          ) : <div className="text-xs text-muted-foreground">No public email found</div>}
+                          {candidate.source_url && (
+                            <a href={candidate.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                              Source <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </>
+                      ) : (
+                        <div className="text-xs text-muted-foreground">
+                          {v?.replacement_report ? 'No current contact found.' : 'No suggestion yet.'}
+                        </div>
+                      )}
+                      <Button size="sm" variant="ghost" className="h-auto px-0 py-1" onClick={() => setReplacementOrg(org)}>
+                        {candidate ? 'View suggestion' : v?.replacement_report ? 'Search again' : 'Find current contact'}
+                      </Button>
+                    </div>
+                  ) : <span className="text-xs text-muted-foreground">—</span>}
+                </TableCell>
                 <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                   {v ? new Date(v.verified_at).toLocaleDateString() : '—'}
                 </TableCell>
@@ -482,10 +546,17 @@ export function ContactVerificationTab({ organizations }: { organizations: Organ
                   )}
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
       </div>
+      <ReplacementContactModal
+        open={!!replacementOrg}
+        onOpenChange={(open) => { if (!open) setReplacementOrg(null); }}
+        organization={replacementOrg}
+        verification={replacementOrg ? verifications[replacementOrg.id] : undefined}
+      />
     </div>
   );
 }

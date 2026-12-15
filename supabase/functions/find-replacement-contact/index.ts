@@ -26,12 +26,17 @@ Deno.serve(async (req) => {
   try {
     const url = Deno.env.get('SUPABASE_URL')!;
     const authHeader = req.headers.get('Authorization') || '';
-    const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
-    const { data: { user } } = await userClient.auth.getUser();
-    if (!user) return json({ error: 'Unauthorized' }, 401);
-    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const { data: isAdmin } = await admin.rpc('has_role', { _user_id: user.id, _role: 'admin' });
-    if (!isAdmin) return json({ error: 'Admins only' }, 403);
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const isInternalServiceCall = authHeader === `Bearer ${serviceRoleKey}`;
+    const admin = createClient(url, serviceRoleKey);
+
+    if (!isInternalServiceCall) {
+      const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
+      const { data: { user } } = await userClient.auth.getUser();
+      if (!user) return json({ error: 'Unauthorized' }, 401);
+      const { data: isAdmin } = await admin.rpc('has_role', { _user_id: user.id, _role: 'admin' });
+      if (!isAdmin) return json({ error: 'Admins only' }, 403);
+    }
 
     const { organizationId, organizationName, contactName, contactTitle, organizationWebsite } = await req.json();
     if (!organizationId || !organizationName) return json({ error: 'Missing organization' }, 400);
