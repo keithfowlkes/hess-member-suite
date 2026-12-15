@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   DndContext,
   DragEndEvent,
@@ -33,6 +34,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PartnerApplicationsPanel } from '@/components/partners/PartnerApplicationsPanel';
+import { usePartnerApplications } from '@/hooks/usePartnerApplications';
 import { PartnerAdminDialog } from '@/components/partners/PartnerAdminDialog';
 import { PartnershipLevelsDialog } from '@/components/partners/PartnershipLevelsDialog';
 import { PartnerLevelBadge } from '@/components/partners/PartnerLevelBadge';
@@ -51,6 +55,10 @@ export default function AdminBusinessPartners() {
   const savePartner = useSaveBusinessPartner();
   const deletePartner = useDeleteBusinessPartner();
   const reorderPartners = useReorderBusinessPartners();
+  const { data: applications = [] } = usePartnerApplications(isAdmin);
+  const pendingApplications = applications.filter((a) => a.status === 'pending').length;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'applications' ? 'applications' : 'partners';
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [levelsOpen, setLevelsOpen] = useState(false);
@@ -144,6 +152,21 @@ export default function AdminBusinessPartners() {
               </div>
             </div>
 
+            <Tabs
+              value={activeTab}
+              onValueChange={(tab) => setSearchParams({ tab }, { replace: true })}
+              className="w-full"
+            >
+              <TabsList>
+                <TabsTrigger value="partners">Partners</TabsTrigger>
+                <TabsTrigger value="applications">
+                  Applications{pendingApplications > 0 ? ` (${pendingApplications})` : ''}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="applications" className="mt-6">
+                <PartnerApplicationsPanel />
+              </TabsContent>
+              <TabsContent value="partners" className="mt-6 space-y-6">
             {isLoading ? (
               <Card className="h-40 animate-pulse bg-muted/50" />
             ) : partners.length === 0 ? (
@@ -255,6 +278,8 @@ export default function AdminBusinessPartners() {
                 </SortableContext>
               </DndContext>
             )}
+              </TabsContent>
+            </Tabs>
           </div>
         </main>
       </div>

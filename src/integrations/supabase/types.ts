@@ -222,6 +222,100 @@ export type Database = {
           },
         ]
       }
+      business_partner_applications: {
+        Row: {
+          admin_note: string | null
+          approved_level: string | null
+          categories: string[]
+          company_name: string
+          contacts: NonNullable<Json>
+          created_at: string
+          decision_emailed_at: string | null
+          description: string | null
+          id: string
+          logo_url: string | null
+          member_offer: string | null
+          partner_id: string | null
+          requested_level: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          short_description: string | null
+          status: string
+          submitter_email: string
+          submitter_name: string
+          submitter_phone: string | null
+          submitter_title: string | null
+          updated_at: string
+          website_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          approved_level?: string | null
+          categories?: string[]
+          company_name: string
+          contacts?: NonNullable<Json>
+          created_at?: string
+          decision_emailed_at?: string | null
+          description?: string | null
+          id?: string
+          logo_url?: string | null
+          member_offer?: string | null
+          partner_id?: string | null
+          requested_level?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          short_description?: string | null
+          status?: string
+          submitter_email: string
+          submitter_name: string
+          submitter_phone?: string | null
+          submitter_title?: string | null
+          updated_at?: string
+          website_url?: string | null
+        }
+        Update: {
+          admin_note?: string | null
+          approved_level?: string | null
+          categories?: string[]
+          company_name?: string
+          contacts?: NonNullable<Json>
+          created_at?: string
+          decision_emailed_at?: string | null
+          description?: string | null
+          id?: string
+          logo_url?: string | null
+          member_offer?: string | null
+          partner_id?: string | null
+          requested_level?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          short_description?: string | null
+          status?: string
+          submitter_email?: string
+          submitter_name?: string
+          submitter_phone?: string | null
+          submitter_title?: string | null
+          updated_at?: string
+          website_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_partner_applications_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "business_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_partner_applications_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "public_business_partner_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business_partner_contacts: {
         Row: {
           created_at: string

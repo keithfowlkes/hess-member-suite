@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { GraduationCap, Landmark, DollarSign } from 'lucide-react';
+import { FileSignature, GraduationCap, Landmark, DollarSign } from 'lucide-react';
 import { AppSidebar } from '@/components/AppSidebar';
+import { ContractInformationTab } from '@/components/board/ContractInformationTab';
 import { FeeStatsDrilldownContent } from '@/components/FeeStatsDrilldownModal';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -96,7 +97,9 @@ export default function BoardOfDirectors() {
     ? 'cohorts'
     : requestedTab === 'revenue' && access.canViewRevenue
       ? 'revenue'
-      : defaultTab;
+      : requestedTab === 'contracts' && access.canViewContracts
+        ? 'contracts'
+        : defaultTab;
 
   const selectTab = (tab: string) => {
     setSearchParams({ tab }, { replace: true });
@@ -119,7 +122,7 @@ export default function BoardOfDirectors() {
                 Board of Directors
               </h1>
               <p className="mt-2 text-muted-foreground">
-                Cohort information and financial oversight for HESS leadership.
+                Cohort information, financial oversight and contract information for HESS leadership.
               </p>
             </header>
 
@@ -157,6 +160,12 @@ export default function BoardOfDirectors() {
                       Total Revenue Breakdown
                     </TabsTrigger>
                   )}
+                  {access.canViewContracts && (
+                    <TabsTrigger value="contracts" className="gap-2">
+                      <FileSignature className="h-4 w-4" />
+                      Contract Information
+                    </TabsTrigger>
+                  )}
                 </TabsList>
 
                 {access.canViewCohorts && (
@@ -167,6 +176,11 @@ export default function BoardOfDirectors() {
                 {access.canViewRevenue && (
                   <TabsContent value="revenue" className="mt-6">
                     <RevenueBreakdownTab />
+                  </TabsContent>
+                )}
+                {access.canViewContracts && (
+                  <TabsContent value="contracts" className="mt-6">
+                    <ContractInformationTab />
                   </TabsContent>
                 )}
               </Tabs>

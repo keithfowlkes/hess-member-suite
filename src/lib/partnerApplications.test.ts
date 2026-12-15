@@ -1,0 +1,26 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { groupPartnersByLevelKind, partnerLevelKind } from './partnerApplications';
+
+test('level names map to contract partner or affiliate only', () => {
+  assert.equal(partnerLevelKind('Business Contract Partner'), 'contract_partner');
+  assert.equal(partnerLevelKind('Business Affiliate'), 'affiliate');
+  assert.equal(partnerLevelKind('Foundational Enterprise Systems Partners'), null);
+});
+
+test('the contract listing holds contract partners and affiliates and leaves other levels out', () => {
+  const levels = [
+    { id: 'c', name: 'Business Contract Partner' },
+    { id: 'a', name: 'Business Affiliate' },
+    { id: 'f', name: 'Foundational Enterprise Systems Partners' },
+  ];
+  const partners = [
+    { name: 'DeepSeas', partnership_level_id: 'c' },
+    { name: 'Honorlock', partnership_level_id: 'a' },
+    { name: 'Foundational', partnership_level_id: 'f' },
+    { name: 'No level', partnership_level_id: null },
+  ];
+  const groups = groupPartnersByLevelKind(partners, levels);
+  assert.deepEqual(groups.contract_partner.map((p) => p.name), ['DeepSeas']);
+  assert.deepEqual(groups.affiliate.map((p) => p.name), ['Honorlock']);
+});

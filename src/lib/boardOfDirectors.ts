@@ -2,6 +2,7 @@ export interface BoardOfDirectorsAccess {
   canViewPage: boolean;
   canViewCohorts: boolean;
   canViewRevenue: boolean;
+  canViewContracts: boolean;
 }
 
 export function getBoardOfDirectorsAccess(roles: string[]): BoardOfDirectorsAccess {
@@ -11,5 +12,6 @@ export function getBoardOfDirectorsAccess(roles: string[]): BoardOfDirectorsAcce
     canViewPage: isBoardMember,
     canViewCohorts: isBoardMember,
     canViewRevenue: isBoardMember,
+    canViewContracts: isBoardMember,
   };
 }

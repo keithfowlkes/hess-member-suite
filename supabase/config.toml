@@ -191,3 +191,9 @@ verify_jwt = true
 
 [functions.meeting-poll-vote]
 verify_jwt = false
+
+[functions.partner-application-submit]
+verify_jwt = false
+
+[functions.partner-application-review]
+verify_jwt = true

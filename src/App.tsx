@@ -39,6 +39,7 @@ import BusinessPartners from "./pages/BusinessPartners";
 import BusinessPartnerDetail from "./pages/BusinessPartnerDetail";
 import AdminBusinessPartners from "./pages/AdminBusinessPartners";
 import { PartnersEmbedDirectory, PartnersEmbedDetail } from "./pages/PartnersEmbed";
+import PublicPartnerApplication from "./pages/PublicPartnerApplication";
 import MeetingPolls from "./pages/MeetingPolls";
 import MeetingPollDetail from "./pages/MeetingPollDetail";
 import PublicMeetingPoll from "./pages/PublicMeetingPoll";
@@ -102,6 +103,7 @@ const App = () => (
             <Route path="/payment/success" element={<ProtectedRoute><PaymentSuccess /></ProtectedRoute>} />
             <Route path="/partners" element={<BusinessPartners />} />
             <Route path="/partners/:slug" element={<BusinessPartnerDetail />} />
+            <Route path="/public/partner-application" element={<PublicPartnerApplication />} />
             <Route path="/public/partners" element={<PartnersEmbedDirectory />} />
             <Route path="/public/partners/:slug" element={<PartnersEmbedDetail />} />
             <Route path="/embed/partners" element={<PartnersEmbedDirectory />} />
