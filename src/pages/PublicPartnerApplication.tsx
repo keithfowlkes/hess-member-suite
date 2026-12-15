@@ -273,36 +273,6 @@ export default function PublicPartnerApplication() {
                   <Label htmlFor="description">Full description</Label>
                   <Textarea id="description" rows={6} value={description} maxLength={5000} placeholder="Products, services and how you work with colleges and universities." onChange={(e) => setDescription(e.target.value)} />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="pricing-document">HESS Discount Pricing Structure</Label>
-                  <p id="pricing-document-description" className="text-sm text-muted-foreground">
-                    HESS seldom partners with companies that cannot give our members the best pricing available to private colleges and universities.
-                  </p>
-                  <Input
-                    id="pricing-document"
-                    type="file"
-                    accept={PARTNER_APPLICATION_DOCUMENT_ACCEPT}
-                    aria-describedby="pricing-document-description pricing-document-limits"
-                    onChange={(event) => {
-                      addDocuments(event.target.files, true);
-                      event.currentTarget.value = '';
-                    }}
-                  />
-                  <p id="pricing-document-limits" className="text-xs text-muted-foreground">
-                    PDF, Word, Excel, PowerPoint, PNG, JPG or WebP, up to 5 MB. Counts toward the 5-document and 15 MB total limits.
-                  </p>
-                  {pricingDocument && (
-                    <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                      <p className="min-w-0 break-all text-sm text-muted-foreground">
-                        {pricingDocument.file.name} · {formatSize(pricingDocument.file.size)}
-                      </p>
-                      <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label="Remove pricing document" onClick={() => setDocuments(documents.filter((document) => document.id !== PRICING_DOCUMENT_ID))}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  )}
-                  {fieldError('documents')}
-                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="categories">Categories</Label>
@@ -402,6 +372,36 @@ export default function PublicPartnerApplication() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                <div className="space-y-1">
+                  <Label htmlFor="pricing-document">HESS Discount Pricing Structure</Label>
+                  <p id="pricing-document-description" className="text-sm text-muted-foreground">
+                    HESS seldom partners with companies that cannot give our members the best pricing available to private colleges and universities.
+                  </p>
+                  <Input
+                    id="pricing-document"
+                    type="file"
+                    accept={PARTNER_APPLICATION_DOCUMENT_ACCEPT}
+                    aria-describedby="pricing-document-description pricing-document-limits"
+                    onChange={(event) => {
+                      addDocuments(event.target.files, true);
+                      event.currentTarget.value = '';
+                    }}
+                  />
+                  <p id="pricing-document-limits" className="text-xs text-muted-foreground">
+                    PDF, Word, Excel, PowerPoint, PNG, JPG or WebP, up to 5 MB. Counts toward the 5-document and 15 MB total limits.
+                  </p>
+                  {pricingDocument && (
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                      <p className="min-w-0 break-all text-sm text-muted-foreground">
+                        {pricingDocument.file.name} · {formatSize(pricingDocument.file.size)}
+                      </p>
+                      <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label="Remove pricing document" onClick={() => setDocuments(documents.filter((document) => document.id !== PRICING_DOCUMENT_ID))}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                  {fieldError('documents')}
+                </div>
                 {documents.filter((document) => document.id !== PRICING_DOCUMENT_ID).map((document, index) => (
                   <div key={document.id} className="space-y-3 rounded-md border border-border p-3">
                     <div className="flex items-start justify-between gap-3">
