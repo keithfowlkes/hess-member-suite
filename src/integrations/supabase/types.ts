@@ -186,6 +186,31 @@ export type Database = {
         }
         Relationships: []
       }
+      board_tab_views: {
+        Row: {
+          created_at: string
+          tab: string
+          updated_at: string
+          user_id: string
+          viewed_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          tab: string
+          updated_at?: string
+          user_id: string
+          viewed_at?: string
+        }
+        Update: {
+          created_at?: string
+          tab?: string
+          updated_at?: string
+          user_id?: string
+          viewed_at?: string
+        }
+        Relationships: []
+      }
       bulk_operations: {
         Row: {
           created_at: string | null
@@ -3412,6 +3437,10 @@ export type Database = {
       }
       get_arctic_peer_comparison: {
         Args: { _organization?: string }
+        Returns: Json
+      }
+      get_board_activity_summary: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       get_board_member_revenue_summary: {
