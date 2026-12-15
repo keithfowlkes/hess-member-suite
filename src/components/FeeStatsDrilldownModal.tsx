@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Building2, Search } from 'lucide-react';
@@ -130,7 +129,13 @@ export function FeeStatsDrilldownContent({
         </div>
       )}
 
-      <ScrollArea className="mt-4 h-[55vh] pr-3" data-testid="fee-organization-list">
+      <div
+        className="mt-4 h-[55vh] overflow-auto overscroll-contain pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="fee-organization-list"
+        role="region"
+        aria-label="Revenue organizations"
+        tabIndex={0}
+      >
         {sorted.length === 0 ? (
           <div className="py-8 text-center text-muted-foreground">
             <Building2 className="mx-auto mb-3 h-10 w-10 opacity-40" />
@@ -182,7 +187,7 @@ export function FeeStatsDrilldownContent({
             </table>
           </div>
         )}
-      </ScrollArea>
+      </div>
     </div>
   );
 }

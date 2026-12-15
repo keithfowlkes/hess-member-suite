@@ -2,6 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/AppSidebar';
 import { Button } from '@/components/ui/button';
@@ -1045,8 +1046,13 @@ const handleOrganizationDialogClose = () => {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent 
                                       align="start" 
-                                      className="w-80 max-h-60 overflow-y-auto bg-background border shadow-lg z-50"
+                                      className="w-80 overflow-hidden bg-background border shadow-lg z-50"
                                     >
+                                      <ScrollArea
+                                        type="always"
+                                        className="h-[min(15rem,var(--radix-dropdown-menu-content-available-height))]"
+                                        data-testid="cohort-organization-list"
+                                      >
                                       <div className="p-2 space-y-1">
                                         <div className="text-sm font-medium text-muted-foreground px-2 py-1">
                                           Member Organizations
@@ -1076,6 +1082,7 @@ const handleOrganizationDialogClose = () => {
                                            </div>
                                          ))}
                                       </div>
+                                      </ScrollArea>
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 )}
@@ -1585,7 +1592,7 @@ const handleOrganizationDialogClose = () => {
 
     {/* Cohort Members Modal */}
     <Dialog open={isCohortMembersModalOpen} onOpenChange={setIsCohortMembersModalOpen}>
-      <DialogContent className="max-w-5xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="flex max-w-5xl max-h-[80vh] flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
@@ -1618,6 +1625,13 @@ const handleOrganizationDialogClose = () => {
           </div>
         </div>
         
+        <div
+          className="min-h-0 overflow-y-auto overscroll-contain pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          role="region"
+          aria-label="Cohort member organizations"
+          tabIndex={0}
+          data-testid="cohort-member-organizations"
+        >
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {selectedCohort && allMembers
             .filter(member => {
@@ -1708,6 +1722,7 @@ const handleOrganizationDialogClose = () => {
                 </Card>
               );
             })}
+        </div>
         </div>
       </DialogContent>
     </Dialog>
