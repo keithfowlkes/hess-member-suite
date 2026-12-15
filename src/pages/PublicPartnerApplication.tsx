@@ -476,7 +476,7 @@ export default function PublicPartnerApplication() {
                 {fieldError('documents')}
                 {documents.length < MAX_PARTNER_APPLICATION_DOCUMENTS && (
                   <div className="space-y-1">
-                    <Label htmlFor="application-documents" className="sr-only">Attach documents</Label>
+                    <Label htmlFor="application-documents">Upload additional supporting proposal and documentation.</Label>
                     <Input required={!documents.some((document) => document.id !== PRICING_DOCUMENT_ID)}
                       id="application-documents" {...errorProps('application-documents')}
                       type="file"
