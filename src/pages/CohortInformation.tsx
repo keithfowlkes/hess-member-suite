@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -53,7 +53,26 @@ interface CohortMember {
   }[];
 }
 
-const CohortInformation = () => {
+interface CohortInformationProps {
+  embedded?: boolean;
+}
+
+function CohortPageShell({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+  if (embedded) {
+    return <div className="min-w-0">{children}</div>;
+  }
+
+  return (
+    <SidebarProvider>
+      <div className="min-h-screen flex w-full">
+        <AppSidebar />
+        {children}
+      </div>
+    </SidebarProvider>
+  );
+}
+
+const CohortInformation = ({ embedded = false }: CohortInformationProps) => {
   const { user, isAdmin, isViewingAsAdmin } = useAuth();
   const { toast } = useToast();
   const [cohortMembers, setCohortMembers] = useState<CohortMember[]>([]);
@@ -334,12 +353,10 @@ const handleOrganizationDialogClose = () => {
   // Redirect if user doesn't have appropriate role (only for non-admin view)
   if (!loading && !isViewingAsAdmin && userRole !== 'admin' && userRole !== 'cohort_leader') {
     return (
-      <SidebarProvider>
-        <div className="min-h-screen flex w-full">
-          <AppSidebar />
-          <main className="flex-1 p-8">
+      <CohortPageShell embedded={embedded}>
+          <main className={embedded ? 'min-w-0' : 'flex-1 min-w-0 p-8'}>
             {/* Mobile menu button - always visible on mobile */}
-            <div className="sticky top-0 z-50 flex items-center gap-2 -mx-8 -mt-8 mb-6 border-b bg-background p-4 lg:hidden">
+            <div className={embedded ? 'hidden' : 'sticky top-0 z-50 flex items-center gap-2 -mx-8 -mt-8 mb-6 border-b bg-background p-4 lg:hidden'}>
               <SidebarTrigger className="h-10 w-10 rounded-md border-2 border-primary bg-primary/10 hover:bg-primary/20" />
               <h1 className="text-lg font-semibold">HESS Consortium</h1>
             </div>
@@ -364,8 +381,7 @@ const handleOrganizationDialogClose = () => {
               </Card>
             </div>
           </main>
-        </div>
-      </SidebarProvider>
+      </CohortPageShell>
     );
   }
 
@@ -373,10 +389,8 @@ const handleOrganizationDialogClose = () => {
   if (!isViewingAsAdmin && userRole === 'cohort_leader') {
     if (cohortLeaderLoading) {
       return (
-        <SidebarProvider>
-          <div className="min-h-screen flex w-full">
-            <AppSidebar />
-            <main className="flex-1 p-8">
+        <CohortPageShell embedded={embedded}>
+                <main className={embedded ? 'min-w-0' : 'flex-1 min-w-0 p-8'}>
               <div className="space-y-6">
                 <div className="animate-pulse">
                   <div className="h-8 bg-muted rounded mb-4"></div>
@@ -389,25 +403,21 @@ const handleOrganizationDialogClose = () => {
                 </div>
               </div>
             </main>
-          </div>
-        </SidebarProvider>
+        </CohortPageShell>
       );
     }
 
     if (cohortLeaderError) {
       return (
-        <SidebarProvider>
-          <div className="min-h-screen flex w-full">
-            <AppSidebar />
-            <main className="flex-1 p-8">
+        <CohortPageShell embedded={embedded}>
+                <main className={embedded ? 'min-w-0' : 'flex-1 min-w-0 p-8'}>
               <Card>
                 <CardContent className="p-6 text-center">
                   <p className="text-destructive">Failed to load cohort information: {cohortLeaderError}</p>
                 </CardContent>
               </Card>
             </main>
-          </div>
-        </SidebarProvider>
+        </CohortPageShell>
       );
     }
 
@@ -517,10 +527,8 @@ const handleOrganizationDialogClose = () => {
     };
 
     return (
-      <SidebarProvider>
-        <div className="min-h-screen flex w-full">
-          <AppSidebar />
-          <main className="flex-1 p-8">
+      <CohortPageShell embedded={embedded}>
+          <main className={embedded ? 'min-w-0' : 'flex-1 min-w-0 p-8'}>
             <div className="space-y-6">
               {/* Partner Program Interest Notifications - At Top */}
               <PartnerProgramInterestNotifications />
@@ -691,18 +699,15 @@ const handleOrganizationDialogClose = () => {
               />
             </div>
           </main>
-        </div>
-      </SidebarProvider>
+      </CohortPageShell>
     );
   }
 
   // Show admin view when viewing as admin
   if (isViewingAsAdmin) {
     return (
-      <SidebarProvider>
-        <div className="min-h-screen flex w-full">
-          <AppSidebar />
-          <main className="flex-1 p-8">
+      <CohortPageShell embedded={embedded}>
+          <main className={embedded ? 'min-w-0' : 'flex-1 min-w-0 p-8'}>
             <div className="space-y-6">
               {/* Admin Partner Program Interests - All interests for admin */}
               <AdminPartnerProgramInterests />
@@ -1086,7 +1091,6 @@ const handleOrganizationDialogClose = () => {
               )}
             </div>
           </main>
-        </div>
 
         {/* Pie Chart Modal - Admin View */}
         <Dialog open={isPieChartModalOpen} onOpenChange={setIsPieChartModalOpen}>
@@ -1212,17 +1216,15 @@ const handleOrganizationDialogClose = () => {
               </div>
             </DialogContent>
           </Dialog>
-        </SidebarProvider>
+        </CohortPageShell>
       );
     }
 
   return (
-    <SidebarProvider>
-      <div className="min-h-screen flex w-full">
-        <AppSidebar />
-        <main className="flex-1 p-8">
+    <CohortPageShell embedded={embedded}>
+        <main className={embedded ? 'min-w-0' : 'flex-1 min-w-0 p-8'}>
           {/* Mobile menu button - always visible on mobile */}
-          <div className="sticky top-0 z-50 flex items-center gap-2 -mx-8 -mt-8 mb-6 border-b bg-background p-4 lg:hidden">
+          <div className={embedded ? 'hidden' : 'sticky top-0 z-50 flex items-center gap-2 -mx-8 -mt-8 mb-6 border-b bg-background p-4 lg:hidden'}>
             <SidebarTrigger className="h-10 w-10 rounded-md border-2 border-primary bg-primary/10 hover:bg-primary/20" />
             <h1 className="text-lg font-semibold">HESS Consortium</h1>
           </div>
@@ -1579,7 +1581,6 @@ const handleOrganizationDialogClose = () => {
           )}
         </div>
       </main>
-    </div>
 
     {/* Cohort Members Modal */}
     <Dialog open={isCohortMembersModalOpen} onOpenChange={setIsCohortMembersModalOpen}>
@@ -1710,7 +1711,7 @@ const handleOrganizationDialogClose = () => {
       </DialogContent>
     </Dialog>
 
-    </SidebarProvider>
+    </CohortPageShell>
   );
 };
 

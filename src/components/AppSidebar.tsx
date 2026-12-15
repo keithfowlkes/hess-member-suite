@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, Users, FileText, User, Settings, Home, LogOut, ToggleLeft, ToggleRight, Shield, ShieldCheck, BarChart3, Search, Map, MessageSquare, GraduationCap, FileQuestion, Handshake } from 'lucide-react';
+import { Building2, Users, FileText, User, Settings, Home, LogOut, ToggleLeft, ToggleRight, Shield, ShieldCheck, BarChart3, Search, Map, MessageSquare, FileQuestion, Handshake, Landmark } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useSystemSettings } from '@/hooks/useSystemSettings';
 import { supabase } from '@/integrations/supabase/client';
@@ -15,6 +15,7 @@ import { usePartnerProgramInterests } from '@/hooks/usePartnerProgramInterests';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { getBoardOfDirectorsAccess } from '@/lib/boardOfDirectors';
 import { useState, useEffect } from 'react';
 import {
   Sidebar,
@@ -38,14 +39,17 @@ export function AppSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   
-  // State for user role
+  // Keep every assigned role so multi-role users retain all permitted areas.
   const [userRole, setUserRole] = useState<string>('member');
+  const [userRoles, setUserRoles] = useState<string[]>([]);
 
   // Fetch user role
   useEffect(() => {
     const fetchUserRole = async () => {
       if (!user) {
         console.log('AppSidebar: No user found, defaulting to member role');
+        setUserRole('member');
+        setUserRoles([]);
         return;
       }
       
@@ -65,6 +69,7 @@ export function AppSidebar() {
         if (roleData && roleData.length > 0) {
           // Check if user has admin role first, then cohort_leader, then default to member
           const roles = roleData.map(r => r.role);
+          setUserRoles(roles);
           console.log('AppSidebar: Extracted roles array:', roles);
           
           if (roles.includes('admin')) {
@@ -80,26 +85,26 @@ export function AppSidebar() {
         } else {
           console.log('AppSidebar: No roles found in database, defaulting to member');
           setUserRole('member');
+          setUserRoles([]);
         }
       } catch (error) {
         console.error('AppSidebar: Error fetching user role:', error);
         setUserRole('member');
+        setUserRoles([]);
       }
     };
     
     fetchUserRole();
   }, [user]);
   
-  // Check if user can access cohort information
-  const canAccessCohortInfo = userRole === 'admin' || userRole === 'cohort_leader';
+  const boardAccess = getBoardOfDirectorsAccess(userRoles);
   
   // Member fee information visibility is now driven by the "Enable online payments"
   // toggle in Admin Panel → Settings → Online Payments.
   const showMemberFeeInfo = systemSettings?.find(s => s.setting_key === 'stripe_enabled')?.setting_value === 'true';
   
-  console.log('AppSidebar: RENDER - userRole:', userRole, 'canAccessCohortInfo:', canAccessCohortInfo);
+  console.log('AppSidebar: RENDER - userRole:', userRole, 'boardAccess:', boardAccess);
   console.log('AppSidebar: RENDER - current user:', user?.email, 'isViewingAsAdmin:', isViewingAsAdmin);
-  console.log('AppSidebar: RENDER - will show cohort menu?', !isViewingAsAdmin && canAccessCohortInfo);
   
   // Fetch pending action counts for admin
   const { pendingOrganizations } = useOrganizationApprovals();
@@ -171,7 +176,7 @@ export function AppSidebar() {
     { title: 'Master Dashboard', url: '/dashboard', icon: Home },
     { title: 'Member Organizations', url: '/members', icon: Users },
     { title: 'User Messages', url: '/user-messages', icon: MessageSquare, badge: unreadMessageCount },
-    { title: 'Cohort Information', url: '/cohort-information', icon: GraduationCap },
+    { title: 'Board of Directors', url: '/board-of-directors', icon: Landmark },
     { title: 'Member Analytics', url: '/dashboards', icon: BarChart3 },
     { title: 'Member Security', url: '/admin-security', icon: ShieldCheck },
     { title: 'Surveys', url: '/admin/surveys', icon: FileQuestion },
@@ -196,12 +201,9 @@ export function AppSidebar() {
     memberItems.push({ title: 'My Invoices', url: '/invoices', icon: FileText });
   }
   
-  // Add cohort information for cohort leaders and admins viewing as members
-  if (!isViewingAsAdmin && canAccessCohortInfo) {
-    console.log('✅ AppSidebar: Adding "Your Cohort Information" menu item for user with role:', userRole);
-    memberItems.push({ title: 'Your Cohort Information', url: '/cohort-information', icon: GraduationCap });
-  } else {
-    console.log('❌ AppSidebar: NOT adding cohort menu. isViewingAsAdmin:', isViewingAsAdmin, 'canAccessCohortInfo:', canAccessCohortInfo, 'userRole:', userRole);
+  // Board members, cohort leaders, and admins retain their permitted tabs here.
+  if (!isViewingAsAdmin && boardAccess.canViewPage) {
+    memberItems.push({ title: 'Board of Directors', url: '/board-of-directors', icon: Landmark });
   }
 
   const items = isViewingAsAdmin ? adminItems : memberItems;
@@ -244,8 +246,8 @@ export function AppSidebar() {
                 const showMasterDashboardBadge = isViewingAsAdmin && item.title === 'Master Dashboard' && totalPendingActions > 0;
                 const showUserMessagesBadge = isViewingAsAdmin && item.title === 'User Messages' && (item as any).badge > 0;
                 const showSurveysBadge = !isViewingAsAdmin && item.title === 'Surveys' && unansweredSurveysCount > 0;
-                // Show cohort badge on Admin Panel -> Cohort Information (not member view)
-                const showCohortBadge = isViewingAsAdmin && item.title === 'Cohort Information' && partnerInterestCount > 0;
+                // Cohort interest notifications now live inside Board of Directors.
+                const showCohortBadge = isViewingAsAdmin && item.title === 'Board of Directors' && partnerInterestCount > 0;
                 
                 return (
                   <SidebarMenuItem key={item.title}>

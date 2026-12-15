@@ -15,6 +15,13 @@
 - [x] Revenue breakdown paid status, search, and payment filter
 - [x] Fix Board Member role assignment for Keith's account
 
+## Board of Directors
+- [x] Add role-aware Board of Directors navigation and page
+- [x] Move Your Cohort Information into the new page as a tab component
+- [x] Replace the dashboard revenue block with an inline revenue-breakdown tab
+- [x] Verify five role-access cases, navigation references, and preview compilation
+- [ ] Signed-in Board of Directors walkthrough — unavailable because this user-managed Supabase backend cannot mint a sandbox session
+
 ## Meeting polls
 - [x] Poll storage and access rules
 - [x] Organizer service (create, invite, remind, choose time, close, cancel, delete) and public voting service

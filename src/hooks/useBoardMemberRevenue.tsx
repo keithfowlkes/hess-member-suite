@@ -25,14 +25,16 @@ const emptySummary: BoardRevenueSummary = {
 };
 
 export function useBoardMemberRevenue() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [isBoardMember, setIsBoardMember] = useState(false);
+  const [canViewRevenue, setCanViewRevenue] = useState(false);
   const [summary, setSummary] = useState<BoardRevenueSummary>(emptySummary);
   const [loading, setLoading] = useState(true);
 
   const fetchSummary = useCallback(async () => {
     if (!user) {
       setIsBoardMember(false);
+      setCanViewRevenue(false);
       setSummary(emptySummary);
       setLoading(false);
       return;
@@ -46,9 +48,11 @@ export function useBoardMemberRevenue() {
       .eq('role', 'board_member');
 
     const hasBoardRole = !roleError && Boolean(roles?.length);
+    const hasRevenueAccess = hasBoardRole || isAdmin;
     setIsBoardMember(hasBoardRole);
+    setCanViewRevenue(hasRevenueAccess);
 
-    if (!hasBoardRole) {
+    if (!hasRevenueAccess) {
       setSummary(emptySummary);
       setLoading(false);
       return;
@@ -79,14 +83,14 @@ export function useBoardMemberRevenue() {
       organizations,
     });
     setLoading(false);
-  }, [user]);
+  }, [isAdmin, user]);
 
   useEffect(() => {
     void fetchSummary();
   }, [fetchSummary]);
 
   useEffect(() => {
-    if (!isBoardMember) return;
+    if (!canViewRevenue) return;
 
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleRefresh = () => {
@@ -104,7 +108,7 @@ export function useBoardMemberRevenue() {
       if (refreshTimer) clearTimeout(refreshTimer);
       void supabase.removeChannel(channel);
     };
-  }, [fetchSummary, isBoardMember, user?.id]);
+  }, [canViewRevenue, fetchSummary, user?.id]);
 
-  return { isBoardMember, summary, loading };
+  return { isBoardMember, canViewRevenue, summary, loading };
 }
