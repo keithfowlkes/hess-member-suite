@@ -132,11 +132,14 @@ export function ContractInformationTab() {
         </CardContent>
       </Card>
 
-      {isAdmin ? (
-        <PartnerApplicationsPanel />
-      ) : (
+      <PartnerApplicationsPanel readOnly />
+      {isAdmin && (
         <p className="text-sm text-muted-foreground">
-          Applications are reviewed and approved by administrators.
+          To update a status, approve or decline, go to{' '}
+          <Link to="/admin/partners?tab=applications" className="text-primary hover:underline">
+            Admin → Business Partners → Applications
+          </Link>
+          .
         </p>
       )}
     </div>

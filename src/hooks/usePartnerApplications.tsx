@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import type { PartnerApplication, PartnerLevelKind } from '@/lib/partnerApplications';
+import type { PartnerApplication, PartnerApplicationStatus, PartnerLevelKind } from '@/lib/partnerApplications';
 
 const TABLE = 'business_partner_applications';
 const KEY = ['partner-applications'];
 
-/** Every submitted application — administrators only (enforced by the database). */
+/** Every submitted application — administrators and board members can read (enforced by the database). */
 export const usePartnerApplications = (enabled = true) =>
   useQuery({
     queryKey: KEY,
@@ -43,6 +43,30 @@ export const useSavePartnerApplication = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
     onError: (error: any) =>
       toast({ title: 'Error', description: error.message || 'Could not save this application.', variant: 'destructive' }),
+  });
+};
+
+/** Administrator sets a progress status (pending review, researching, in negotiations). No email is sent. */
+export const useSetPartnerApplicationStatus = () => {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: PartnerApplicationStatus }) => {
+      const { data, error } = await (supabase as any)
+        .from(TABLE)
+        .update({ status })
+        .eq('id', id)
+        .neq('status', 'approved')
+        .select('id');
+      if (error) throw error;
+      if (!data?.length) throw new Error('This application could not be updated.');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      toast({ title: 'Status updated' });
+    },
+    onError: (error: any) =>
+      toast({ title: 'Error', description: error.message || 'Could not update the status.', variant: 'destructive' }),
   });
 };
 

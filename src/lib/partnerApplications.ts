@@ -1,5 +1,21 @@
 export type PartnerLevelKind = 'contract_partner' | 'affiliate';
-export type PartnerApplicationStatus = 'pending' | 'approved' | 'declined';
+export type PartnerApplicationStatus = 'pending' | 'researching' | 'in_negotiations' | 'approved' | 'declined';
+
+export const PARTNER_APPLICATION_STATUS_LABELS: Record<PartnerApplicationStatus, string> = {
+  pending: 'Pending review',
+  researching: 'Researching',
+  in_negotiations: 'In negotiations',
+  approved: 'Approved',
+  declined: 'Declined',
+};
+
+/** Statuses an administrator can set while an application is still undecided; it stays under Pending. */
+export const PARTNER_APPLICATION_PROGRESS_STATUSES: PartnerApplicationStatus[] = ['pending', 'researching', 'in_negotiations'];
+
+/** Undecided applications (pending review, researching, in negotiations) are all listed under Pending. */
+export function isPendingPartnerApplication(status: PartnerApplicationStatus): boolean {
+  return PARTNER_APPLICATION_PROGRESS_STATUSES.includes(status);
+}
 
 export const PARTNER_LEVEL_LABELS: Record<PartnerLevelKind, string> = {
   contract_partner: 'Business Contract Partner',

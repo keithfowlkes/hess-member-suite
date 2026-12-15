@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupPartnersByLevelKind, partnerLevelKind } from './partnerApplications';
+import { groupPartnersByLevelKind, isPendingPartnerApplication, partnerLevelKind } from './partnerApplications';
 
 test('level names map to contract partner or affiliate only', () => {
   assert.equal(partnerLevelKind('Business Contract Partner'), 'contract_partner');
@@ -23,4 +23,12 @@ test('the contract listing holds contract partners and affiliates and leaves oth
   const groups = groupPartnersByLevelKind(partners, levels);
   assert.deepEqual(groups.contract_partner.map((p) => p.name), ['DeepSeas']);
   assert.deepEqual(groups.affiliate.map((p) => p.name), ['Honorlock']);
+});
+
+test('researching and in-negotiation applications stay under Pending until approved or declined', () => {
+  assert.equal(isPendingPartnerApplication('pending'), true);
+  assert.equal(isPendingPartnerApplication('researching'), true);
+  assert.equal(isPendingPartnerApplication('in_negotiations'), true);
+  assert.equal(isPendingPartnerApplication('approved'), false);
+  assert.equal(isPendingPartnerApplication('declined'), false);
 });

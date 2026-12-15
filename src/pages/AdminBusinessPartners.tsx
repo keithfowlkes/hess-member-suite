@@ -37,6 +37,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PartnerApplicationsPanel } from '@/components/partners/PartnerApplicationsPanel';
 import { usePartnerApplications } from '@/hooks/usePartnerApplications';
+import { isPendingPartnerApplication } from '@/lib/partnerApplications';
 import { PartnerAdminDialog } from '@/components/partners/PartnerAdminDialog';
 import { PartnershipLevelsDialog } from '@/components/partners/PartnershipLevelsDialog';
 import { PartnerLevelBadge } from '@/components/partners/PartnerLevelBadge';
@@ -56,7 +57,7 @@ export default function AdminBusinessPartners() {
   const deletePartner = useDeleteBusinessPartner();
   const reorderPartners = useReorderBusinessPartners();
   const { data: applications = [] } = usePartnerApplications(isAdmin);
-  const pendingApplications = applications.filter((a) => a.status === 'pending').length;
+  const pendingApplications = applications.filter((a) => isPendingPartnerApplication(a.status)).length;
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'applications' ? 'applications' : 'partners';
 

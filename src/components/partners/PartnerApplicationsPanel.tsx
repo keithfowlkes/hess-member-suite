@@ -15,22 +15,24 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { useDeletePartnerApplication, usePartnerApplications } from '@/hooks/usePartnerApplications';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useDeletePartnerApplication, usePartnerApplications, useSetPartnerApplicationStatus } from '@/hooks/usePartnerApplications';
 import {
+  PARTNER_APPLICATION_PROGRESS_STATUSES,
+  PARTNER_APPLICATION_STATUS_LABELS as STATUS_LABEL,
   PARTNER_LEVEL_LABELS,
   PUBLIC_PARTNER_APPLICATION_URL,
+  isPendingPartnerApplication,
   type PartnerApplication,
   type PartnerApplicationStatus,
 } from '@/lib/partnerApplications';
 import { PartnerApplicationDialog } from './PartnerApplicationDialog';
 
-const STATUS_LABEL: Record<PartnerApplicationStatus, string> = {
-  pending: 'Pending',
-  approved: 'Approved',
-  declined: 'Declined',
-};
-const STATUS_VARIANT: Record<PartnerApplicationStatus, 'default' | 'secondary' | 'destructive'> = {
+const FILTER_LABEL: Record<Filter, string> = { pending: 'Pending', approved: 'Approved', declined: 'Declined', all: 'All' };
+const STATUS_VARIANT: Record<PartnerApplicationStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
   pending: 'secondary',
+  researching: 'outline',
+  in_negotiations: 'outline',
   approved: 'default',
   declined: 'destructive',
 };
@@ -39,21 +41,29 @@ type Filter = 'pending' | 'approved' | 'declined' | 'all';
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
-/** Administrator review queue for applications sent through the public form. */
-export function PartnerApplicationsPanel() {
+/**
+ * Applications sent through the public form. Administrators manage them here;
+ * with readOnly (the Board of Directors view) it only lists them with their status.
+ */
+export function PartnerApplicationsPanel({ readOnly = false }: { readOnly?: boolean }) {
   const { toast } = useToast();
   const { data: applications = [], isLoading, error } = usePartnerApplications();
   const remove = useDeletePartnerApplication();
+  const setStatus = useSetPartnerApplicationStatus();
   const [filter, setFilter] = useState<Filter>('pending');
   const [dialog, setDialog] = useState<{ application: PartnerApplication | null } | null>(null);
 
   const counts = useMemo(() => ({
-    pending: applications.filter((a) => a.status === 'pending').length,
+    pending: applications.filter((a) => isPendingPartnerApplication(a.status)).length,
     approved: applications.filter((a) => a.status === 'approved').length,
     declined: applications.filter((a) => a.status === 'declined').length,
     all: applications.length,
   }), [applications]);
-  const shown = filter === 'all' ? applications : applications.filter((a) => a.status === filter);
+  const shown = filter === 'all'
+    ? applications
+    : filter === 'pending'
+      ? applications.filter((a) => isPendingPartnerApplication(a.status))
+      : applications.filter((a) => a.status === filter);
 
   const copyLink = async () => {
     try {
@@ -71,9 +81,12 @@ export function PartnerApplicationsPanel() {
           <div className="min-w-0">
             <CardTitle>Partner Applications</CardTitle>
             <CardDescription>
-              Review applications from the public form. Approving one publishes it in the Business Partners listings.
+              {readOnly
+                ? 'Applications from prospective partners and where each one stands. Administrators manage and decide them.'
+                : 'Review applications from the public form. Approving one publishes it in the Business Partners listings.'}
             </CardDescription>
           </div>
+          {!readOnly && (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={copyLink}>
               <Copy className="mr-2 h-4 w-4" />
@@ -90,6 +103,7 @@ export function PartnerApplicationsPanel() {
               Add application
             </Button>
           </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filter applications">
           {(['pending', 'approved', 'declined', 'all'] as Filter[]).map((value) => (
@@ -99,7 +113,7 @@ export function PartnerApplicationsPanel() {
               variant={filter === value ? 'secondary' : 'ghost'}
               onClick={() => setFilter(value)}
             >
-              {value === 'all' ? 'All' : STATUS_LABEL[value]} ({counts[value]})
+              {FILTER_LABEL[value]} ({counts[value]})
             </Button>
           ))}
         </div>
@@ -111,7 +125,7 @@ export function PartnerApplicationsPanel() {
           <p className="text-sm text-destructive">Applications could not be loaded.</p>
         ) : shown.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {filter === 'pending' ? 'No applications are waiting for review.' : 'No applications here yet.'}
+            {filter === 'pending' ? 'No applications are pending.' : 'No applications here yet.'}
           </p>
         ) : (
           shown.map((application) => (
@@ -129,14 +143,14 @@ export function PartnerApplicationsPanel() {
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {application.submitter_name} · {application.submitter_email} · Submitted {formatDate(application.created_at)}
-                  {application.status === 'pending' && application.requested_level
+                  {isPendingPartnerApplication(application.status) && application.requested_level
                     ? ` · Requested ${PARTNER_LEVEL_LABELS[application.requested_level]}`
                     : ''}
                 </p>
                 {application.short_description && (
                   <p className="mt-1 line-clamp-2 text-sm text-foreground">{application.short_description}</p>
                 )}
-                {application.status !== 'pending' && (
+                {!isPendingPartnerApplication(application.status) && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {application.decision_emailed_at
                       ? `Submitter emailed ${formatDate(application.decision_emailed_at)}`
@@ -145,10 +159,27 @@ export function PartnerApplicationsPanel() {
                   </p>
                 )}
               </div>
+              {!readOnly && (
               <div className="flex shrink-0 flex-wrap items-center gap-1">
+                {isPendingPartnerApplication(application.status) && (
+                  <Select
+                    value={application.status}
+                    onValueChange={(status) => setStatus.mutate({ id: application.id, status: status as PartnerApplicationStatus })}
+                    disabled={setStatus.isPending}
+                  >
+                    <SelectTrigger className="h-9 w-[170px]" aria-label={`Status of ${application.company_name}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PARTNER_APPLICATION_PROGRESS_STATUSES.map((status) => (
+                        <SelectItem key={status} value={status}>{STATUS_LABEL[status]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 <Button variant="outline" size="sm" onClick={() => setDialog({ application })}>
                   <Pencil className="mr-1 h-4 w-4" />
-                  {application.status === 'approved' ? 'View' : 'Review'}
+                  {application.status === 'approved' ? 'View' : 'Approve / decline'}
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -176,6 +207,7 @@ export function PartnerApplicationsPanel() {
                   </AlertDialogContent>
                 </AlertDialog>
               </div>
+              )}
             </div>
           ))
         )}
