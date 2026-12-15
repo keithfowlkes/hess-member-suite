@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { partnerApplicationErrorTarget } from '@/lib/partnerApplicationErrors';
 import coalitionLogo from '@/assets/coalition-college-cost-savings.png.asset.json';
 import { CheckCircle2, FileText, GraduationCap, Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { partnerApplicationSchema } from '@/lib/partnerApplicationValidation';
@@ -69,6 +70,8 @@ export default function PublicPartnerApplication() {
   const [comments, setComments] = useState('');
   const [fax, setFax] = useState('');
   const [errors, setErrors] = useState<Errors>({});
+  const errorSummary = useRef<HTMLDivElement>(null);
+  const [errorLabels, setErrorLabels] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -86,20 +89,20 @@ export default function PublicPartnerApplication() {
     const retained = pricing ? documents.filter((document) => document.id !== PRICING_DOCUMENT_ID) : documents;
     const available = MAX_PARTNER_APPLICATION_DOCUMENTS - retained.length;
     if (chosen.length > available) {
-      setErrors((current) => ({ ...current, documents: `You can attach up to ${MAX_PARTNER_APPLICATION_DOCUMENTS} documents.` }));
+      setErrors((current) => ({ ...current, 'application-documents': `You can attach up to ${MAX_PARTNER_APPLICATION_DOCUMENTS} documents.` }));
       return;
     }
     if (chosen.some((file) => !/\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|webp)$/i.test(file.name))) {
-      setErrors((current) => ({ ...current, documents: 'Use PDF, Word, Excel, PowerPoint, PNG, JPG or WebP files.' }));
+      setErrors((current) => ({ ...current, 'application-documents': 'Use PDF, Word, Excel, PowerPoint, PNG, JPG or WebP files.' }));
       return;
     }
     if (chosen.some((file) => file.size <= 0 || file.size > MAX_PARTNER_APPLICATION_DOCUMENT_BYTES)) {
-      setErrors((current) => ({ ...current, documents: 'Each document must be 5 MB or smaller.' }));
+      setErrors((current) => ({ ...current, 'application-documents': 'Each document must be 5 MB or smaller.' }));
       return;
     }
     const total = [...retained.map((document) => document.file), ...chosen].reduce((sum, file) => sum + file.size, 0);
     if (total > MAX_PARTNER_APPLICATION_TOTAL_DOCUMENT_BYTES) {
-      setErrors((current) => ({ ...current, documents: 'Documents may total no more than 15 MB.' }));
+      setErrors((current) => ({ ...current, 'application-documents': 'Documents may total no more than 15 MB.' }));
       return;
     }
     setDocuments([
@@ -111,7 +114,7 @@ export default function PublicPartnerApplication() {
         description: '',
       })),
     ]);
-    setErrors((current) => ({ ...current, documents: undefined }));
+    setErrors((current) => ({ ...current, 'application-documents': undefined }));
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -133,20 +136,30 @@ export default function PublicPartnerApplication() {
     };
     const parsed = partnerApplicationSchema.safeParse(values);
     const next: Errors = {};
+    const labels: Record<string, string> = {};
+    const addError = (path: Array<string | number>, message: string) => {
+      const target = partnerApplicationErrorTarget(path, documents);
+      next[target.id] ??= message;
+      labels[target.id] = target.label;
+    };
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0]);
-        const field = key === 'institutionReferences' ? 'references' : key === 'logoBase64' ? 'logo' : key;
-        next[field] ??= issue.message;
+        const message = issue.path[0] === 'requestedLevel' ? 'Choose a partnership type.' : issue.message;
+        addError(issue.path, message);
       }
     }
-    if (!pricingDocument) next.documents = 'Upload the HESS Discount Pricing Structure document.';
+    if (!pricingDocument) addError(['pricing'], 'Upload the HESS Discount Pricing Structure document.');
+    if (!documents.some((document) => document.id !== PRICING_DOCUMENT_ID)) {
+      addError(['documents'], 'Upload at least one additional resource.');
+    }
     if (logo && (logo.size <= 0 || logo.size > MAX_LOGO_BYTES || !/\.(png|jpe?g|webp)$/i.test(logo.name))) {
-      next.logo = 'Use a PNG, JPG or WebP logo between 1 byte and 1 MB.';
+      addError(['logo'], 'Use a PNG, JPG or WebP logo between 1 byte and 1 MB.');
     }
     setErrors(next);
+    setErrorLabels(labels);
     if (Object.keys(next).length > 0) {
-      setFormError('Please correct the highlighted fields.');
+      setFormError(null);
+      requestAnimationFrame(() => errorSummary.current?.focus());
       return;
     }
 
@@ -164,6 +177,19 @@ export default function PublicPartnerApplication() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) {
+        if (result.fields && typeof result.fields === 'object') {
+          const serverErrors: Errors = {};
+          const serverLabels: Record<string, string> = {};
+          for (const [field, messages] of Object.entries(result.fields)) {
+            if (!Array.isArray(messages) || !messages.length) continue;
+            const target = partnerApplicationErrorTarget([field], documents);
+            serverErrors[target.id] = messages.filter((message) => typeof message === 'string').join(' ');
+            serverLabels[target.id] = target.label;
+          }
+          setErrors(serverErrors);
+          setErrorLabels(serverLabels);
+          requestAnimationFrame(() => errorSummary.current?.focus());
+        }
         setFormError(result.error || 'Your application could not be sent. Please try again.');
         return;
       }
@@ -177,7 +203,17 @@ export default function PublicPartnerApplication() {
   };
 
   const fieldError = (name: string) =>
-    errors[name] ? <p className="text-sm text-destructive">{errors[name]}</p> : null;
+    errors[name] ? <p id={`${name}-error`} className="text-sm text-destructive">{errors[name]}</p> : null;
+  const errorProps = (id: string) => ({
+    'aria-invalid': !!errors[id],
+    'aria-describedby': errors[id] ? `${id}-error` : undefined,
+    className: errors[id] ? 'border-destructive ring-1 ring-destructive' : undefined,
+  });
+  const jumpToField = (id: string) => {
+    const field = document.getElementById(id);
+    field?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    field?.focus({ preventScroll: true });
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -218,6 +254,22 @@ export default function PublicPartnerApplication() {
               </p>
             </div>
 
+            {Object.values(errors).some(Boolean) && (
+              <div ref={errorSummary} tabIndex={-1} role="alert" aria-label="Fields needing attention" className="rounded-md border border-destructive bg-destructive/10 p-4 focus:outline-none focus:ring-2 focus:ring-destructive">
+                <h2 className="font-semibold text-destructive">Please complete or correct these fields:</h2>
+                <p className="mt-1 text-sm">Select a field below to go directly to it.</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {Object.entries(errors).filter(([, message]) => message).map(([id, message]) => (
+                    <li key={id} className="text-sm">
+                      <button type="button" className="text-left text-destructive underline underline-offset-2" onClick={() => jumpToField(id)}>
+                        {errorLabels[id] ?? ({ 'application-documents': 'Documents & Resources' }[id] || id)}: {message}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <Card>
               <CardHeader>
                 <CardTitle>Company information</CardTitle>
@@ -227,41 +279,41 @@ export default function PublicPartnerApplication() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="companyName">Company name *</Label>
-                    <Input required id="companyName" value={companyName} maxLength={200} onChange={(e) => setCompanyName(e.target.value)} aria-invalid={!!errors.companyName} />
+                    <Input required id="companyName" {...errorProps('companyName')} value={companyName} maxLength={200} onChange={(e) => setCompanyName(e.target.value)} />
                     {fieldError('companyName')}
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="websiteUrl">Website *</Label>
-                    <Input required id="websiteUrl" value={websiteUrl} maxLength={300} placeholder="https://example.com" onChange={(e) => setWebsiteUrl(e.target.value)} />
+                    <Input required id="websiteUrl" {...errorProps('websiteUrl')} value={websiteUrl} maxLength={300} placeholder="https://example.com" onChange={(e) => setWebsiteUrl(e.target.value)} />
                     {fieldError('websiteUrl')}
                   </div>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="shortDescription">Short description *</Label>
-                  <Textarea required id="shortDescription" rows={2} value={shortDescription} maxLength={300} placeholder="One or two lines shown in the partner directory." onChange={(e) => setShortDescription(e.target.value)} aria-invalid={!!errors.shortDescription} />
+                  <Textarea required id="shortDescription" {...errorProps('shortDescription')} rows={2} value={shortDescription} maxLength={300} placeholder="One or two lines shown in the partner directory." onChange={(e) => setShortDescription(e.target.value)} />
                   {fieldError('shortDescription')}
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="description">Full description *</Label>
-                  <Textarea required id="description" rows={6} value={description} maxLength={5000} placeholder="Products, services and how you work with colleges and universities." onChange={(e) => setDescription(e.target.value)} />
+                  <Textarea required id="description" {...errorProps('description')} rows={6} value={description} maxLength={5000} placeholder="Products, services and how you work with colleges and universities." onChange={(e) => setDescription(e.target.value)} />
                     {fieldError('description')}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="categories">Categories *</Label>
-                    <Input required id="categories" value={categories} placeholder="e.g. Cybersecurity, Consulting" onChange={(e) => setCategories(e.target.value)} />
+                    <Input required id="categories" {...errorProps('categories')} value={categories} placeholder="e.g. Cybersecurity, Consulting" onChange={(e) => setCategories(e.target.value)} />
                     {fieldError('categories')}
                     <p className="text-xs text-muted-foreground">Separate with commas.</p>
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="logo">Logo (PNG, JPG or WebP, up to 1 MB) *</Label>
-                    <Input required id="logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} />
+                    <Input required id="logo" {...errorProps('logo')} type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} />
                     {fieldError('logo')}
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label>Partnership type you are applying for *</Label>
-                  <RadioGroup aria-required="true" value={requestedLevel} onValueChange={(value) => setRequestedLevel(value as typeof requestedLevel)} className="gap-2">
+                  <RadioGroup id="requestedLevel" tabIndex={-1} {...errorProps('requestedLevel')} aria-required="true" value={requestedLevel} onValueChange={(value) => setRequestedLevel(value as typeof requestedLevel)} className="gap-2">
                     <div className="flex items-center gap-2">
                       <RadioGroupItem value="contract_partner" id="level-contract" />
                       <Label htmlFor="level-contract" className="font-normal">{PARTNER_LEVEL_LABELS.contract_partner}</Label>
@@ -288,22 +340,22 @@ export default function PublicPartnerApplication() {
               <CardContent className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="submitterName">Your name *</Label>
-                  <Input required id="submitterName" value={submitterName} maxLength={120} autoComplete="name" onChange={(e) => setSubmitterName(e.target.value)} aria-invalid={!!errors.submitterName} />
+                  <Input required id="submitterName" {...errorProps('submitterName')} value={submitterName} maxLength={120} autoComplete="name" onChange={(e) => setSubmitterName(e.target.value)} />
                   {fieldError('submitterName')}
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="submitterTitle">Title *</Label>
-                  <Input required id="submitterTitle" value={submitterTitle} maxLength={120} autoComplete="organization-title" onChange={(e) => setSubmitterTitle(e.target.value)} />
+                  <Input required id="submitterTitle" {...errorProps('submitterTitle')} value={submitterTitle} maxLength={120} autoComplete="organization-title" onChange={(e) => setSubmitterTitle(e.target.value)} />
                     {fieldError('submitterTitle')}
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="submitterEmail">Email *</Label>
-                  <Input required id="submitterEmail" type="email" value={submitterEmail} maxLength={255} autoComplete="email" onChange={(e) => setSubmitterEmail(e.target.value)} aria-invalid={!!errors.submitterEmail} />
+                  <Input required id="submitterEmail" {...errorProps('submitterEmail')} type="email" value={submitterEmail} maxLength={255} autoComplete="email" onChange={(e) => setSubmitterEmail(e.target.value)} />
                   {fieldError('submitterEmail')}
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="submitterPhone">Phone *</Label>
-                  <Input required id="submitterPhone" type="tel" value={submitterPhone} maxLength={40} autoComplete="tel" onChange={(e) => setSubmitterPhone(e.target.value)} />
+                  <Input required id="submitterPhone" {...errorProps('submitterPhone')} type="tel" value={submitterPhone} maxLength={40} autoComplete="tel" onChange={(e) => setSubmitterPhone(e.target.value)} />
                     {fieldError('submitterPhone')}
                 </div>
               </CardContent>
@@ -319,20 +371,20 @@ export default function PublicPartnerApplication() {
               <CardContent className="space-y-3">
                 {contacts.map((contact, index) => (
                   <div key={index} className="grid items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-2">
-                    <Input required aria-label={`Contact ${index + 1} name`} placeholder="Name" value={contact.name} maxLength={120} onChange={(e) => updateContact(index, { name: e.target.value })} />
-                    <Input required aria-label={`Contact ${index + 1} title`} placeholder="Title" value={contact.title} maxLength={120} onChange={(e) => updateContact(index, { title: e.target.value })} />
-                    <Input required aria-label={`Contact ${index + 1} email`} placeholder="Email" type="email" value={contact.email} maxLength={255} onChange={(e) => updateContact(index, { email: e.target.value })} />
+                    <div className="flex-1 space-y-1"><Input required id={`contact-${index}-name`} {...errorProps(`contact-${index}-name`)} aria-label={`Contact ${index + 1} name`} placeholder="Name" value={contact.name} maxLength={120} onChange={(e) => updateContact(index, { name: e.target.value })} />{fieldError(`contact-${index}-name`)}</div>
+                    <div className="flex-1 space-y-1"><Input required id={`contact-${index}-title`} {...errorProps(`contact-${index}-title`)} aria-label={`Contact ${index + 1} title`} placeholder="Title" value={contact.title} maxLength={120} onChange={(e) => updateContact(index, { title: e.target.value })} />{fieldError(`contact-${index}-title`)}</div>
+                    <div className="flex-1 space-y-1"><Input required id={`contact-${index}-email`} {...errorProps(`contact-${index}-email`)} aria-label={`Contact ${index + 1} email`} placeholder="Email" type="email" value={contact.email} maxLength={255} onChange={(e) => updateContact(index, { email: e.target.value })} />{fieldError(`contact-${index}-email`)}</div>
                     <div className="flex gap-2">
-                      <Input required aria-label={`Contact ${index + 1} phone`} placeholder="Phone" value={contact.phone} maxLength={40} onChange={(e) => updateContact(index, { phone: e.target.value })} />
+                      <div className="flex-1 space-y-1"><Input required id={`contact-${index}-phone`} {...errorProps(`contact-${index}-phone`)} aria-label={`Contact ${index + 1} phone`} placeholder="Phone" value={contact.phone} maxLength={40} onChange={(e) => updateContact(index, { phone: e.target.value })} />{fieldError(`contact-${index}-phone`)}</div>
                       <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label={`Remove contact ${index + 1}`} onClick={() => setContacts(contacts.filter((_, i) => i !== index))}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
                 ))}
-                {fieldError('contacts')}
+                {fieldError('add-contact')}
                 {contacts.length < 5 && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => setContacts([...contacts, { name: '', title: '', email: '', phone: '' }])}>
+                  <Button id="add-contact" type="button" variant="outline" size="sm" onClick={() => setContacts([...contacts, { name: '', title: '', email: '', phone: '' }])}>
                     <Plus className="mr-2 h-4 w-4" />
                     Add a contact
                   </Button>
@@ -355,10 +407,10 @@ export default function PublicPartnerApplication() {
                     HESS seldom partners with companies that cannot give our members the best pricing available to private colleges and universities.
                   </p>
                   <Input required={!pricingDocument}
-                    id="pricing-document"
+                    id="pricing-document" {...errorProps('pricing-document')}
                     type="file"
                     accept={PARTNER_APPLICATION_DOCUMENT_ACCEPT}
-                    aria-describedby="pricing-document-description pricing-document-limits"
+                    aria-describedby={`pricing-document-description pricing-document-limits${errors['pricing-document'] ? ' pricing-document-error' : ''}`}
                     onChange={(event) => {
                       addDocuments(event.target.files, true);
                       event.currentTarget.value = '';
@@ -377,7 +429,7 @@ export default function PublicPartnerApplication() {
                       </Button>
                     </div>
                   )}
-                  {fieldError('documents')}
+                  {fieldError('pricing-document')}
                 </div>
                 {documents.filter((document) => document.id !== PRICING_DOCUMENT_ID).map((document, index) => (
                   <div key={document.id} className="space-y-3 rounded-md border border-border p-3">
@@ -400,30 +452,33 @@ export default function PublicPartnerApplication() {
                       <div className="space-y-1">
                         <Label htmlFor={`document-title-${document.id}`}>Document title *</Label>
                         <Input required
-                          id={`document-title-${document.id}`}
+                          id={`document-title-${document.id}`} {...errorProps(`document-title-${document.id}`)}
                           value={document.title}
                           maxLength={160}
                           onChange={(event) => updateDocument(document.id, { title: event.target.value })}
                         />
+                        {fieldError(`document-title-${document.id}`)}
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor={`document-description-${document.id}`}>Description *</Label>
                         <Input required
-                          id={`document-description-${document.id}`}
+                          id={`document-description-${document.id}`} {...errorProps(`document-description-${document.id}`)}
                           value={document.description}
                           maxLength={300}
                           onChange={(event) => updateDocument(document.id, { description: event.target.value })}
                         />
+                        {fieldError(`document-description-${document.id}`)}
                       </div>
                     </div>
                   </div>
                 ))}
+                {fieldError('application-documents')}
                 {fieldError('documents')}
                 {documents.length < MAX_PARTNER_APPLICATION_DOCUMENTS && (
                   <div className="space-y-1">
                     <Label htmlFor="application-documents" className="sr-only">Attach documents</Label>
                     <Input required={!documents.some((document) => document.id !== PRICING_DOCUMENT_ID)}
-                      id="application-documents"
+                      id="application-documents" {...errorProps('application-documents')}
                       type="file"
                       multiple
                       accept={PARTNER_APPLICATION_DOCUMENT_ACCEPT}
@@ -455,12 +510,13 @@ export default function PublicPartnerApplication() {
                       <div className="flex-1 space-y-1">
                         <Label htmlFor={`reference-institution-${index}`}>Institution name *</Label>
                         <Input required
-                          id={`reference-institution-${index}`}
+                          id={`reference-institution-${index}`} {...errorProps(`reference-institution-${index}`)}
                           value={reference.institution_name}
                           maxLength={200}
                           placeholder="College or university"
                           onChange={(event) => updateReference(index, { institution_name: event.target.value })}
                         />
+                        {fieldError(`reference-institution-${index}`)}
                       </div>
                       <Button
                         type="button"
@@ -474,17 +530,17 @@ export default function PublicPartnerApplication() {
                       </Button>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Input required aria-label={`Reference ${index + 1} contact name`} placeholder="Reference contact name" value={reference.contact_name} maxLength={120} onChange={(event) => updateReference(index, { contact_name: event.target.value })} />
-                      <Input required aria-label={`Reference ${index + 1} contact title`} placeholder="Contact title" value={reference.contact_title} maxLength={120} onChange={(event) => updateReference(index, { contact_title: event.target.value })} />
-                      <Input required aria-label={`Reference ${index + 1} contact email`} placeholder="Contact email" type="email" value={reference.contact_email} maxLength={255} onChange={(event) => updateReference(index, { contact_email: event.target.value })} />
-                      <Input required aria-label={`Reference ${index + 1} contact phone`} placeholder="Contact phone" type="tel" value={reference.contact_phone} maxLength={40} onChange={(event) => updateReference(index, { contact_phone: event.target.value })} />
+                      <div className="space-y-1"><Input required id={`reference-${index}-contactName`} {...errorProps(`reference-${index}-contactName`)} aria-label={`Reference ${index + 1} contact name`} placeholder="Reference contact name" value={reference.contact_name} maxLength={120} onChange={(event) => updateReference(index, { contact_name: event.target.value })} />{fieldError(`reference-${index}-contactName`)}</div>
+                      <div className="space-y-1"><Input required id={`reference-${index}-contactTitle`} {...errorProps(`reference-${index}-contactTitle`)} aria-label={`Reference ${index + 1} contact title`} placeholder="Contact title" value={reference.contact_title} maxLength={120} onChange={(event) => updateReference(index, { contact_title: event.target.value })} />{fieldError(`reference-${index}-contactTitle`)}</div>
+                      <div className="space-y-1"><Input required id={`reference-${index}-contactEmail`} {...errorProps(`reference-${index}-contactEmail`)} aria-label={`Reference ${index + 1} contact email`} placeholder="Contact email" type="email" value={reference.contact_email} maxLength={255} onChange={(event) => updateReference(index, { contact_email: event.target.value })} />{fieldError(`reference-${index}-contactEmail`)}</div>
+                      <div className="space-y-1"><Input required id={`reference-${index}-contactPhone`} {...errorProps(`reference-${index}-contactPhone`)} aria-label={`Reference ${index + 1} contact phone`} placeholder="Contact phone" type="tel" value={reference.contact_phone} maxLength={40} onChange={(event) => updateReference(index, { contact_phone: event.target.value })} />{fieldError(`reference-${index}-contactPhone`)}</div>
                     </div>
-                    <Textarea required aria-label={`Reference ${index + 1} notes`} placeholder="Products used, relationship or other notes" rows={2} value={reference.notes} maxLength={1000} onChange={(event) => updateReference(index, { notes: event.target.value })} />
+                    <div className="space-y-1"><Textarea required id={`reference-${index}-notes`} {...errorProps(`reference-${index}-notes`)} aria-label={`Reference ${index + 1} notes`} placeholder="Products used, relationship or other notes" rows={2} value={reference.notes} maxLength={1000} onChange={(event) => updateReference(index, { notes: event.target.value })} />{fieldError(`reference-${index}-notes`)}</div>
                   </div>
                 ))}
-                {fieldError('references')}
+                {fieldError('add-reference')}
                 {references.length < MAX_PARTNER_APPLICATION_REFERENCES && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => setReferences([...references, emptyReference()])}>
+                  <Button id="add-reference" type="button" variant="outline" size="sm" onClick={() => setReferences([...references, emptyReference()])}>
                     <Plus className="mr-2 h-4 w-4" />
                     Add an institution reference
                   </Button>
@@ -496,7 +552,7 @@ export default function PublicPartnerApplication() {
               <CardHeader><CardTitle>Comments (optional)</CardTitle></CardHeader>
               <CardContent className="space-y-1">
                 <Label htmlFor="comments">Comments (optional)</Label>
-                <Textarea id="comments" rows={4} value={comments} maxLength={3000} placeholder="Anything else you would like HESS to know." onChange={(event) => setComments(event.target.value)} />
+                <Textarea id="comments" {...errorProps('comments')} rows={4} value={comments} maxLength={3000} placeholder="Anything else you would like HESS to know." onChange={(event) => setComments(event.target.value)} />
                 {fieldError('comments')}
               </CardContent>
             </Card>
