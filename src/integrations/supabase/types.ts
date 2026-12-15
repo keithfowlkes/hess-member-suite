@@ -252,6 +252,7 @@ export type Database = {
           admin_note: string | null
           approved_level: string | null
           categories: string[]
+          comments: string | null
           company_name: string
           contacts: NonNullable<Json>
           created_at: string
@@ -280,6 +281,7 @@ export type Database = {
           admin_note?: string | null
           approved_level?: string | null
           categories?: string[]
+          comments?: string | null
           company_name: string
           contacts?: NonNullable<Json>
           created_at?: string
@@ -307,6 +309,7 @@ export type Database = {
           admin_note?: string | null
           approved_level?: string | null
           categories?: string[]
+          comments?: string | null
           company_name?: string
           contacts?: NonNullable<Json>
           created_at?: string

@@ -45,6 +45,7 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
   const [websiteUrl, setWebsiteUrl] = useState(application?.website_url ?? '');
   const [shortDescription, setShortDescription] = useState(application?.short_description ?? '');
   const [description, setDescription] = useState(application?.description ?? '');
+  const [comments, setComments] = useState(application?.comments ?? '');
   const [memberOffer, setMemberOffer] = useState(application?.member_offer ?? '');
   const [categories, setCategories] = useState((application?.categories ?? []).join(', '));
   const [submitterName, setSubmitterName] = useState(application?.submitter_name ?? '');
@@ -91,6 +92,7 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
       short_description: shortDescription.trim() || null,
       description: description.trim() || null,
       member_offer: memberOffer.trim() || null,
+      comments: comments.trim() || null,
       categories: [...new Set(categories.split(',').map((c) => c.trim()).filter(Boolean))].slice(0, 8),
       requested_level: application ? application.requested_level : level,
       submitter_name: submitterName.trim(),
@@ -351,6 +353,11 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
                 <Plus className="mr-2 h-4 w-4" />Add institution reference
               </Button>
             )}
+          </section>
+
+          <section className="space-y-1">
+            <Label htmlFor="app-comments">Comments (optional)</Label>
+            <Textarea id="app-comments" rows={4} value={comments} maxLength={3000} onChange={(event) => setComments(event.target.value)} />
           </section>
 
           {!approved && (

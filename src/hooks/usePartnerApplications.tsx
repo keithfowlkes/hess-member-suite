@@ -25,7 +25,7 @@ export type PartnerApplicationFields = Pick<
   PartnerApplication,
   | 'company_name' | 'short_description' | 'description' | 'member_offer' | 'website_url'
   | 'categories' | 'requested_level' | 'submitter_name' | 'submitter_title'
-  | 'submitter_email' | 'submitter_phone' | 'contacts' | 'documents' | 'institution_references'
+  | 'submitter_email' | 'submitter_phone' | 'contacts' | 'documents' | 'institution_references' | 'comments'
 >;
 
 export const useSavePartnerApplication = () => {

@@ -1,7 +1,7 @@
 // Public partner application form. No sign-in: it only ever creates one pending
 // application and never returns stored data. Documents go to private partner storage.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { z } from 'npm:zod@3';
+import { partnerApplicationSchema as BodySchema } from '../_shared/partner-application-validation.ts';
 import { getServiceClient } from '../_shared/auth.ts';
 import { sendPollEmail } from '../_shared/meeting-polls.ts';
 import {
@@ -12,48 +12,9 @@ import {
   normalizeWebsite,
 } from '../_shared/partner-applications.ts';
 
-const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
-const email = z.string().trim().toLowerCase().email().max(255);
 const MAX_DOCUMENTS = 5;
 const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const MAX_TOTAL_DOCUMENT_BYTES = 15 * 1024 * 1024;
-const MAX_REFERENCES = 10;
-
-const BodySchema = z.object({
-  companyName: z.string().trim().min(2).max(200),
-  shortDescription: z.string().trim().min(10).max(300),
-  description: optionalText(5000),
-  memberOffer: optionalText(3000),
-  websiteUrl: optionalText(300),
-  categories: z.array(z.string().trim().min(1).max(60)).max(8).default([]),
-  requestedLevel: z.enum(['contract_partner', 'affiliate']).optional().nullable(),
-  submitterName: z.string().trim().min(2).max(120),
-  submitterTitle: optionalText(120),
-  submitterEmail: email,
-  submitterPhone: optionalText(40),
-  contacts: z.array(z.object({
-    name: z.string().trim().min(1).max(120),
-    title: optionalText(120),
-    email: email.optional().nullable().or(z.literal('')),
-    phone: optionalText(40),
-  })).max(5).default([]),
-  documents: z.array(z.object({
-    title: z.string().trim().min(1).max(160),
-    description: optionalText(300),
-  })).max(MAX_DOCUMENTS).default([]),
-  institutionReferences: z.array(z.object({
-    institutionName: z.string().trim().min(2).max(200),
-    contactName: optionalText(120),
-    contactTitle: optionalText(120),
-    contactEmail: email.optional().nullable().or(z.literal('')),
-    contactPhone: optionalText(40),
-    notes: optionalText(1000),
-  })).max(MAX_REFERENCES).default([]),
-  // ~1 MB image as base64
-  logoBase64: z.string().max(1_400_000).optional().nullable(),
-  // Hidden field real visitors never fill in.
-  fax: z.string().max(200).optional().nullable(),
-});
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -111,6 +72,9 @@ Deno.serve(async (req) => {
       } catch {
         return json({ error: 'The logo could not be read.', fields: { logo: ['Invalid image'] } }, 400);
       }
+      if (bytes.length === 0 || bytes.length > 1024 * 1024) {
+        return json({ error: 'The logo must be between 1 byte and 1 MB.', fields: { logo: ['Check logo size'] } }, 400);
+      }
       const ext = imageExtension(bytes);
       if (!ext) return json({ error: 'The logo must be a PNG, JPG or WebP image.', fields: { logo: ['Unsupported image'] } }, 400);
       const path = `applications/${crypto.randomUUID()}.${ext}`;
@@ -119,9 +83,13 @@ Deno.serve(async (req) => {
         .upload(path, bytes, { contentType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}` });
       if (uploadError) {
         console.error('[partner-application-submit] logo upload failed', uploadError);
+        return json({ error: 'The required logo could not be uploaded. Please try again.' }, 500);
       } else {
-        const { data: signed } = await service.storage.from('partner-assets').createSignedUrl(path, LONG_LIVED_SECONDS);
-        logoUrl = signed?.signedUrl ?? null;
+        const { data: signed, error: signedError } = await service.storage.from('partner-assets').createSignedUrl(path, LONG_LIVED_SECONDS);
+        if (signedError || !signed?.signedUrl) {
+          return json({ error: 'The required logo could not be saved. Please try again.' }, 500);
+        }
+        logoUrl = signed.signedUrl;
       }
     }
 
@@ -168,11 +136,11 @@ Deno.serve(async (req) => {
         company_name: body.companyName,
         short_description: body.shortDescription,
         description: body.description || null,
-        member_offer: body.memberOffer || null,
+        comments: body.comments || null,
         website_url: websiteUrl,
         categories: [...new Set(body.categories)],
         logo_url: logoUrl,
-        requested_level: body.requestedLevel ?? null,
+        requested_level: body.requestedLevel === 'unsure' ? null : body.requestedLevel,
         submitter_name: body.submitterName,
         submitter_title: body.submitterTitle || null,
         submitter_email: body.submitterEmail,
@@ -215,7 +183,7 @@ Deno.serve(async (req) => {
 
     const notice = newApplicationEmail({
       companyName: body.companyName,
-      requestedLevel: body.requestedLevel ?? null,
+      requestedLevel: body.requestedLevel === 'unsure' ? null : body.requestedLevel,
       submitterName: body.submitterName,
       submitterEmail: body.submitterEmail,
       shortDescription: body.shortDescription,

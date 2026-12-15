@@ -154,6 +154,9 @@ export function PartnerApplicationsPanel({ readOnly = false, hideHeading = false
                 {application.short_description && (
                   <p className="mt-1 line-clamp-2 text-sm text-foreground">{application.short_description}</p>
                 )}
+                {application.comments && (
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm text-foreground"><span className="font-medium">Comments: </span>{application.comments}</p>
+                )}
                 {!isPendingPartnerApplication(application.status) && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {application.decision_emailed_at

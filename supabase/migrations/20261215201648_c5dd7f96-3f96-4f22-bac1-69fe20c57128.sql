@@ -1,0 +1,2 @@
+ALTER TABLE public.business_partner_applications ADD COLUMN comments text;
+ALTER TABLE public.business_partner_applications ADD CONSTRAINT business_partner_application_comments_length CHECK (comments IS NULL OR length(comments) <= 3000);

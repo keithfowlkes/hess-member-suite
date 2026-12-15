@@ -36,3 +36,8 @@
 - [x] Emails: invitation, reminder, new-answer alert, final time with calendar file, cancellation
 - [x] Pages: my polls, poll detail, public voting page; dashboard block
 - [ ] Signed-in walkthrough (create poll, real invitation email, choose time) — needs a signed-in person; not possible from the build sandbox
+
+## Partner application completeness
+- [x] Add optional bottom comments and show them in application review
+- [x] Require all other public fields on the form and submission service
+- [x] Verify required-field checks and complete submissions (mocked successful submission; live incomplete request rejected)

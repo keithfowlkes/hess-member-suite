@@ -78,6 +78,7 @@ export interface PartnerApplication {
   short_description: string | null;
   description: string | null;
   member_offer: string | null;
+  comments: string | null;
   website_url: string | null;
   categories: string[];
   logo_url: string | null;
