@@ -4,7 +4,6 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PartnerApplicationsPanel } from '@/components/partners/PartnerApplicationsPanel';
-import { useAuth } from '@/hooks/useAuth';
 import { useBusinessPartners, type BusinessPartner } from '@/hooks/useBusinessPartners';
 import { usePartnershipLevels } from '@/hooks/usePartnershipLevels';
 import { useToast } from '@/hooks/use-toast';
@@ -75,7 +74,6 @@ function PartnerSection({ kind, partners }: { kind: PartnerLevelKind; partners: 
 }
 
 export function ContractInformationTab() {
-  const { isAdmin } = useAuth();
   const { toast } = useToast();
   const { data: partners = [], isLoading: partnersLoading } = useBusinessPartners();
   const { data: levels = [], isLoading: levelsLoading } = usePartnershipLevels();
@@ -113,15 +111,6 @@ export function ContractInformationTab() {
               Applications from prospective partners and where each one stands. Administrators manage and decide them.
             </p>
             <PartnerApplicationsPanel readOnly hideHeading />
-            {isAdmin && (
-              <p className="mt-4 text-sm text-muted-foreground">
-                To update a status, approve or decline, go to{' '}
-                <Link to="/admin/partners?tab=applications" className="text-primary hover:underline">
-                  Admin → Business Partners → Applications
-                </Link>
-                .
-              </p>
-            )}
           </AccordionContent>
         </AccordionItem>
 
