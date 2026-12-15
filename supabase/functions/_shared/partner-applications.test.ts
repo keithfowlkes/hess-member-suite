@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { documentExtension, imageExtension, normalizeWebsite, partnerApplicationReferenceSummary, partnerLevelKind, textToHtml, uniqueSlug } from './partner-applications.ts';
+import { documentExtension, imageExtension, normalizeWebsite, partnerApplicationReferenceSummary, partnerDocumentRows, partnerLevelKind, partnerReferenceRows, textToHtml, uniqueSlug } from './partner-applications.ts';
 
 Deno.test('level names map to the two approvable statuses only', () => {
   assertEquals(partnerLevelKind('Business Contract Partner'), 'contract_partner');
@@ -42,4 +42,32 @@ Deno.test('approved partner reference text lists all current institutions', () =
     { institution_name: '' },
     { institution_name: 'Rollins College' },
   ]), 'Wheaton College\nRollins College');
+});
+
+Deno.test('approval uses published document copies and preserves their display details', () => {
+  const rows = partnerDocumentRows([{
+    title: 'Member guide',
+    description: 'Services and pricing',
+    file_path: 'applications/pending/guide.pdf',
+    file_name: 'guide.pdf',
+    mime_type: 'application/pdf',
+    size_bytes: 1234,
+  }], 'partner-1', ['partners/partner-1/published.pdf']);
+  assertEquals(rows[0].partner_id, 'partner-1');
+  assertEquals(rows[0].file_path, 'partners/partner-1/published.pdf');
+  assertEquals(rows[0].title, 'Member guide');
+  assertEquals(rows[0].description, 'Services and pricing');
+});
+
+Deno.test('approval preserves institution reference contacts and notes', () => {
+  const rows = partnerReferenceRows([{
+    institution_name: ' Wheaton College ',
+    contact_name: ' Reference Person ',
+    contact_email: 'reference@example.edu',
+    notes: 'Current customer',
+  }], 'partner-1');
+  assertEquals(rows[0].institution_name, 'Wheaton College');
+  assertEquals(rows[0].contact_name, 'Reference Person');
+  assertEquals(rows[0].contact_email, 'reference@example.edu');
+  assertEquals(rows[0].notes, 'Current customer');
 });

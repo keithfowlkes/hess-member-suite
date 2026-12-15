@@ -67,13 +67,14 @@ export async function uploadPartnerAsset(file: File): Promise<string> {
   return data.signedUrl;
 }
 
-export async function uploadPartnerDocument(file: File): Promise<{
+export async function uploadPartnerDocument(file: File, directory?: string): Promise<{
   file_path: string;
   file_name: string;
   mime_type: string | null;
   size_bytes: number;
 }> {
-  const path = randomName(file);
+  const name = randomName(file);
+  const path = directory ? `${directory.replace(/^\/+|\/+$/g, '')}/${name}` : name;
   const { error } = await supabase.storage
     .from('partner-files')
     .upload(path, file, { contentType: file.type || undefined });

@@ -154,7 +154,7 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
     }
     setUploading(true);
     try {
-      const uploaded = await uploadPartnerDocument(file);
+      const uploaded = await uploadPartnerDocument(file, `applications/${crypto.randomUUID()}`);
       setDocuments([...documents, {
         ...uploaded,
         title: file.name.replace(/\.[^.]+$/, '').slice(0, 160),

@@ -9,7 +9,9 @@ import {
   approvedEmail,
   declinedEmail,
   partnerApplicationReferenceSummary,
+  partnerDocumentRows,
   partnerLevelKind,
+  partnerReferenceRows,
   slugify,
   textToHtml,
   uniqueSlug,
@@ -144,7 +146,9 @@ Deno.serve(async (req) => {
             display_order: index,
           })),
       );
+      const publishedDocumentPaths: string[] = [];
       const rollbackPartner = async (message: string) => {
+        if (publishedDocumentPaths.length) await service.storage.from('partner-files').remove(publishedDocumentPaths);
         await service.from('business_partner_reference_summaries').delete().eq('partner_id', partner.id);
         await service.from('business_partner_references').delete().eq('partner_id', partner.id);
         await service.from('business_partner_files').delete().eq('partner_id', partner.id);
@@ -168,24 +172,20 @@ Deno.serve(async (req) => {
       const documents = (Array.isArray(app.documents) ? app.documents : [])
         .filter((document: { file_path?: string; file_name?: string }) => document?.file_path && document?.file_name);
       if (documents.length) {
+        // Pending originals stay admin-only; approved listings use separate member-readable copies.
+        for (const document of documents) {
+          const extension = String(document.file_name).toLowerCase().split('.').pop()?.replace(/[^a-z0-9]/g, '') || 'bin';
+          const publishedPath = `partners/${partner.id}/${crypto.randomUUID()}.${extension}`;
+          const { error: copyError } = await service.storage.from('partner-files').copy(document.file_path, publishedPath);
+          if (copyError) {
+            console.error('[partner-application-review] document copy failed', copyError);
+            return rollbackPartner('The partner documents could not be published. Nothing was changed.');
+          }
+          publishedDocumentPaths.push(publishedPath);
+        }
+
         const { error: documentError } = await service.from('business_partner_files').insert(
-          documents.map((document: {
-            title?: string;
-            description?: string | null;
-            file_path: string;
-            file_name: string;
-            mime_type?: string | null;
-            size_bytes?: number | null;
-          }, index: number) => ({
-            partner_id: partner.id,
-            title: String(document.title || document.file_name).trim().slice(0, 160) || 'Document',
-            description: document.description ? String(document.description).slice(0, 300) : null,
-            file_path: document.file_path,
-            file_name: String(document.file_name).slice(0, 255),
-            mime_type: document.mime_type ? String(document.mime_type).slice(0, 150) : null,
-            size_bytes: document.size_bytes ?? null,
-            display_order: index,
-          })),
+          partnerDocumentRows(documents, partner.id, publishedDocumentPaths),
         );
         if (documentError) {
           console.error('[partner-application-review] documents insert failed', documentError);
@@ -197,24 +197,7 @@ Deno.serve(async (req) => {
         .filter((reference: { institution_name?: string }) => reference?.institution_name?.trim());
       if (references.length) {
         const { error: referenceError } = await service.from('business_partner_references').insert(
-          references.map((reference: {
-            institution_name: string;
-            contact_name?: string | null;
-            contact_title?: string | null;
-            contact_email?: string | null;
-            contact_phone?: string | null;
-            notes?: string | null;
-          }, index: number) => ({
-            partner_id: partner.id,
-            organization_id: null,
-            institution_name: reference.institution_name.trim().slice(0, 200),
-            contact_name: reference.contact_name?.trim().slice(0, 120) || null,
-            contact_title: reference.contact_title?.trim().slice(0, 120) || null,
-            contact_email: reference.contact_email?.trim().slice(0, 255) || null,
-            contact_phone: reference.contact_phone?.trim().slice(0, 40) || null,
-            notes: reference.notes?.trim().slice(0, 1000) || null,
-            display_order: index,
-          })),
+          partnerReferenceRows(references, partner.id),
         );
         if (referenceError) {
           console.error('[partner-application-review] references insert failed', referenceError);

@@ -83,13 +83,11 @@ export const useDeletePartnerApplication = () => {
       if (loadError) throw loadError;
       const { error } = await (supabase as any).from(TABLE).delete().eq('id', id);
       if (error) throw error;
-      // Approved listings keep using the same files after their application is removed.
-      if (application.status !== 'approved') {
-        const paths = (application.documents ?? []).map((document: { file_path?: string }) => document.file_path).filter(Boolean);
-        if (paths.length) {
-          const { error: storageError } = await supabase.storage.from('partner-files').remove(paths);
-          if (storageError) console.error('Could not remove deleted application documents', storageError);
-        }
+      // Approval copies files to a published path, so application originals are safe to remove.
+      const paths = (application.documents ?? []).map((document: { file_path?: string }) => document.file_path).filter(Boolean);
+      if (paths.length) {
+        const { error: storageError } = await supabase.storage.from('partner-files').remove(paths);
+        if (storageError) console.error('Could not remove deleted application documents', storageError);
       }
     },
     onSuccess: () => {

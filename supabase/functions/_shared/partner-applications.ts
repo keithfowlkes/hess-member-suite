@@ -78,6 +78,46 @@ export type PartnerApplicationReference = {
   notes?: string | null;
 };
 
+export type PartnerApplicationDocument = {
+  title?: string;
+  description?: string | null;
+  file_path: string;
+  file_name: string;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+};
+
+export function partnerDocumentRows(
+  documents: PartnerApplicationDocument[],
+  partnerId: string,
+  publishedPaths: string[],
+) {
+  return documents.map((document, index) => ({
+    partner_id: partnerId,
+    title: String(document.title || document.file_name).trim().slice(0, 160) || 'Document',
+    description: document.description ? String(document.description).slice(0, 300) : null,
+    file_path: publishedPaths[index],
+    file_name: String(document.file_name).slice(0, 255),
+    mime_type: document.mime_type ? String(document.mime_type).slice(0, 150) : null,
+    size_bytes: document.size_bytes ?? null,
+    display_order: index,
+  }));
+}
+
+export function partnerReferenceRows(references: PartnerApplicationReference[], partnerId: string) {
+  return references.map((reference, index) => ({
+    partner_id: partnerId,
+    organization_id: null,
+    institution_name: reference.institution_name.trim().slice(0, 200),
+    contact_name: reference.contact_name?.trim().slice(0, 120) || null,
+    contact_title: reference.contact_title?.trim().slice(0, 120) || null,
+    contact_email: reference.contact_email?.trim().slice(0, 255) || null,
+    contact_phone: reference.contact_phone?.trim().slice(0, 40) || null,
+    notes: reference.notes?.trim().slice(0, 1000) || null,
+    display_order: index,
+  }));
+}
+
 /** Names displayed by the existing member-only institution references section. */
 export function partnerApplicationReferenceSummary(references: PartnerApplicationReference[]): string {
   return references.map((reference) => reference.institution_name.trim()).filter(Boolean).join('\n');
