@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { imageExtension, normalizeWebsite, partnerLevelKind, textToHtml, uniqueSlug } from './partner-applications.ts';
+import { documentExtension, imageExtension, normalizeWebsite, partnerApplicationReferenceSummary, partnerLevelKind, textToHtml, uniqueSlug } from './partner-applications.ts';
 
 Deno.test('level names map to the two approvable statuses only', () => {
   assertEquals(partnerLevelKind('Business Contract Partner'), 'contract_partner');
@@ -28,4 +28,18 @@ Deno.test('websites must be http(s) addresses', () => {
 Deno.test('only real PNG, JPEG or WebP bytes are accepted as a logo', () => {
   assertEquals(imageExtension(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0])), 'png');
   assertEquals(imageExtension(new TextEncoder().encode('<svg onload="x"></svg>')), null);
+});
+
+Deno.test('public document uploads require a supported extension and matching bytes', () => {
+  assertEquals(documentExtension('reference.pdf', new TextEncoder().encode('%PDF-1.7\nbody')), 'pdf');
+  assertEquals(documentExtension('reference.pdf', new TextEncoder().encode('<script>alert(1)</script>')), null);
+  assertEquals(documentExtension('script.svg', new TextEncoder().encode('<svg></svg>')), null);
+});
+
+Deno.test('approved partner reference text lists all current institutions', () => {
+  assertEquals(partnerApplicationReferenceSummary([
+    { institution_name: ' Wheaton College ' },
+    { institution_name: '' },
+    { institution_name: 'Rollins College' },
+  ]), 'Wheaton College\nRollins College');
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupPartnersByLevelKind, isPendingPartnerApplication, partnerLevelKind } from './partnerApplications';
+import { groupPartnersByLevelKind, isPendingPartnerApplication, partnerApplicationReferenceSummary, partnerLevelKind } from './partnerApplications';
 
 test('level names map to contract partner or affiliate only', () => {
   assert.equal(partnerLevelKind('Business Contract Partner'), 'contract_partner');
@@ -31,4 +31,12 @@ test('researching and in-negotiation applications stay under Pending until appro
   assert.equal(isPendingPartnerApplication('in_negotiations'), true);
   assert.equal(isPendingPartnerApplication('approved'), false);
   assert.equal(isPendingPartnerApplication('declined'), false);
+});
+
+test('approved listings show every named institution reference and ignore blank rows', () => {
+  assert.equal(partnerApplicationReferenceSummary([
+    { institution_name: ' Wheaton College ' },
+    { institution_name: '   ' },
+    { institution_name: 'Rollins College' },
+  ]), 'Wheaton College\nRollins College');
 });

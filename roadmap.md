@@ -25,6 +25,7 @@
 - [ ] Signed-in Board of Directors walkthrough — unavailable because this user-managed Supabase backend cannot mint a sandbox session
 - [x] Contract Information tab listing Business Contract Partners and Business Affiliates
 - [x] Public partner application page, admin review queue (add, edit, delete, approve as contract partner or affiliate, decline) and decision emails
+- [ ] Add application document uploads and higher-education references, carried through approval to the partner listing
 - [x] Add per-user new-information badges to the Board menu and tabs, cleared when each tab is viewed
 - [x] Restore vertical scrolling in the revenue breakdown organization listings
 - [ ] Signed-in approval walkthrough (approve a real application, decision email) — needs a signed-in administrator; not possible from the build sandbox

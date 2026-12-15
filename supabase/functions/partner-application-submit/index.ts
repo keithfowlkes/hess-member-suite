@@ -1,13 +1,23 @@
 // Public partner application form. No sign-in: it only ever creates one pending
-// application and never returns stored data.
+// application and never returns stored data. Documents go to private partner storage.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { getServiceClient } from '../_shared/auth.ts';
 import { sendPollEmail } from '../_shared/meeting-polls.ts';
-import { imageExtension, newApplicationEmail, normalizeWebsite } from '../_shared/partner-applications.ts';
+import {
+  documentExtension,
+  documentMimeType,
+  imageExtension,
+  newApplicationEmail,
+  normalizeWebsite,
+} from '../_shared/partner-applications.ts';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
 const email = z.string().trim().toLowerCase().email().max(255);
+const MAX_DOCUMENTS = 5;
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+const MAX_TOTAL_DOCUMENT_BYTES = 15 * 1024 * 1024;
+const MAX_REFERENCES = 10;
 
 const BodySchema = z.object({
   companyName: z.string().trim().min(2).max(200),
@@ -27,6 +37,18 @@ const BodySchema = z.object({
     email: email.optional().nullable().or(z.literal('')),
     phone: optionalText(40),
   })).max(5).default([]),
+  documents: z.array(z.object({
+    title: z.string().trim().min(1).max(160),
+    description: optionalText(300),
+  })).max(MAX_DOCUMENTS).default([]),
+  institutionReferences: z.array(z.object({
+    institutionName: z.string().trim().min(2).max(200),
+    contactName: optionalText(120),
+    contactTitle: optionalText(120),
+    contactEmail: email.optional().nullable().or(z.literal('')),
+    contactPhone: optionalText(40),
+    notes: optionalText(1000),
+  })).max(MAX_REFERENCES).default([]),
   // ~1 MB image as base64
   logoBase64: z.string().max(1_400_000).optional().nullable(),
   // Hidden field real visitors never fill in.
@@ -43,12 +65,36 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   try {
-    const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+    let rawBody: unknown = null;
+    let documentFiles: File[] = [];
+    if (req.headers.get('content-type')?.toLowerCase().includes('multipart/form-data')) {
+      const form = await req.formData();
+      try {
+        rawBody = JSON.parse(String(form.get('payload') ?? ''));
+      } catch {
+        return json({ error: 'Please check the form and try again.' }, 400);
+      }
+      documentFiles = Array.from({ length: MAX_DOCUMENTS }, (_, index) => form.get(`document_${index}`))
+        .filter((value): value is File => value instanceof File);
+    } else {
+      rawBody = await req.json().catch(() => null);
+    }
+
+    const parsed = BodySchema.safeParse(rawBody);
     if (!parsed.success) {
       return json({ error: 'Please check the form and try again.', fields: parsed.error.flatten().fieldErrors }, 400);
     }
     const body = parsed.data;
     if (body.fax) return json({ success: true });
+    if (documentFiles.length !== body.documents.length) {
+      return json({ error: 'The document uploads did not match the application. Please attach them again.' }, 400);
+    }
+    if (documentFiles.some((file) => file.size <= 0 || file.size > MAX_DOCUMENT_BYTES)) {
+      return json({ error: 'Each document must be between 1 byte and 5 MB.', fields: { documents: ['Check file sizes'] } }, 400);
+    }
+    if (documentFiles.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_DOCUMENT_BYTES) {
+      return json({ error: 'Documents may total no more than 15 MB.', fields: { documents: ['15 MB total limit'] } }, 400);
+    }
 
     const websiteUrl = normalizeWebsite(body.websiteUrl);
     if (body.websiteUrl?.trim() && !websiteUrl) {
@@ -79,6 +125,43 @@ Deno.serve(async (req) => {
       }
     }
 
+    const uploadedPaths: string[] = [];
+    const cleanupDocuments = async () => {
+      if (uploadedPaths.length) await service.storage.from('partner-files').remove(uploadedPaths);
+    };
+    const documentGroup = crypto.randomUUID();
+    const documents: Array<Record<string, unknown>> = [];
+    for (const [index, file] of documentFiles.entries()) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const extension = documentExtension(file.name, bytes);
+      if (!extension) {
+        await cleanupDocuments();
+        return json({
+          error: `${file.name} is not a supported PDF, Office document, PNG, JPG or WebP file.`,
+          fields: { documents: ['Unsupported file contents'] },
+        }, 400);
+      }
+      const path = `applications/${documentGroup}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await service.storage
+        .from('partner-files')
+        .upload(path, bytes, { contentType: documentMimeType(extension) });
+      if (uploadError) {
+        console.error('[partner-application-submit] document upload failed', uploadError);
+        await cleanupDocuments();
+        return json({ error: 'A document could not be uploaded. Please try again.' }, 500);
+      }
+      uploadedPaths.push(path);
+      documents.push({
+        title: body.documents[index].title,
+        description: body.documents[index].description || null,
+        file_path: path,
+        file_name: file.name.replace(/[\r\n]/g, ' ').slice(0, 255),
+        mime_type: documentMimeType(extension),
+        size_bytes: file.size,
+        display_order: index,
+      });
+    }
+
     const { data: inserted, error } = await service
       .from('business_partner_applications')
       .insert({
@@ -100,12 +183,22 @@ Deno.serve(async (req) => {
           email: c.email || null,
           phone: c.phone || null,
         })),
+        documents,
+        institution_references: body.institutionReferences.map((reference) => ({
+          institution_name: reference.institutionName,
+          contact_name: reference.contactName || null,
+          contact_title: reference.contactTitle || null,
+          contact_email: reference.contactEmail || null,
+          contact_phone: reference.contactPhone || null,
+          notes: reference.notes || null,
+        })),
       })
       .select('id')
       .single();
 
     if (error) {
       console.error('[partner-application-submit] insert failed', error);
+      await cleanupDocuments();
       return json({ error: 'Your application could not be saved. Please try again.' }, 500);
     }
 
@@ -127,6 +220,8 @@ Deno.serve(async (req) => {
       submitterEmail: body.submitterEmail,
       shortDescription: body.shortDescription,
       websiteUrl,
+      documentCount: documents.length,
+      referenceCount: body.institutionReferences.length,
     });
     for (const to of recipients) {
       const failure = await sendPollEmail({ to, subject: notice.subject, replyTo: body.submitterEmail, bodyHtml: notice.bodyHtml });

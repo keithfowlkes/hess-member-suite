@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Loader2, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, FileText, GraduationCap, Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,7 +7,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import { PARTNER_LEVEL_LABELS } from '@/lib/partnerApplications';
+import {
+  MAX_PARTNER_APPLICATION_DOCUMENT_BYTES,
+  MAX_PARTNER_APPLICATION_DOCUMENTS,
+  MAX_PARTNER_APPLICATION_REFERENCES,
+  MAX_PARTNER_APPLICATION_TOTAL_DOCUMENT_BYTES,
+  PARTNER_APPLICATION_DOCUMENT_ACCEPT,
+  PARTNER_LEVEL_LABELS,
+} from '@/lib/partnerApplications';
 
 const MAX_LOGO_BYTES = 1024 * 1024;
 const SUBMIT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/partner-application-submit`;
@@ -21,7 +28,24 @@ const formSchema = z.object({
 });
 
 interface Contact { name: string; title: string; email: string; phone: string }
+interface DocumentDraft { id: string; file: File; title: string; description: string }
+interface ReferenceDraft {
+  institution_name: string;
+  contact_name: string;
+  contact_title: string;
+  contact_email: string;
+  contact_phone: string;
+  notes: string;
+}
 type Errors = Partial<Record<string, string>>;
+
+const emptyReference = (): ReferenceDraft => ({
+  institution_name: '', contact_name: '', contact_title: '', contact_email: '', contact_phone: '', notes: '',
+});
+
+const formatSize = (bytes: number) => bytes >= 1024 * 1024
+  ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 const readBase64 = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -45,6 +69,8 @@ export default function PublicPartnerApplication() {
   const [submitterEmail, setSubmitterEmail] = useState('');
   const [submitterPhone, setSubmitterPhone] = useState('');
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [documents, setDocuments] = useState<DocumentDraft[]>([]);
+  const [references, setReferences] = useState<ReferenceDraft[]>([]);
   const [fax, setFax] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -53,6 +79,43 @@ export default function PublicPartnerApplication() {
 
   const updateContact = (index: number, patch: Partial<Contact>) =>
     setContacts(contacts.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+  const updateDocument = (id: string, patch: Partial<Pick<DocumentDraft, 'title' | 'description'>>) =>
+    setDocuments(documents.map((document) => document.id === id ? { ...document, ...patch } : document));
+  const updateReference = (index: number, patch: Partial<ReferenceDraft>) =>
+    setReferences(references.map((reference, i) => i === index ? { ...reference, ...patch } : reference));
+
+  const addDocuments = (fileList: FileList | null) => {
+    const chosen = Array.from(fileList ?? []);
+    if (!chosen.length) return;
+    const available = MAX_PARTNER_APPLICATION_DOCUMENTS - documents.length;
+    if (chosen.length > available) {
+      setErrors((current) => ({ ...current, documents: `You can attach up to ${MAX_PARTNER_APPLICATION_DOCUMENTS} documents.` }));
+      return;
+    }
+    if (chosen.some((file) => !/\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|webp)$/i.test(file.name))) {
+      setErrors((current) => ({ ...current, documents: 'Use PDF, Word, Excel, PowerPoint, PNG, JPG or WebP files.' }));
+      return;
+    }
+    if (chosen.some((file) => file.size <= 0 || file.size > MAX_PARTNER_APPLICATION_DOCUMENT_BYTES)) {
+      setErrors((current) => ({ ...current, documents: 'Each document must be 5 MB or smaller.' }));
+      return;
+    }
+    const total = [...documents.map((document) => document.file), ...chosen].reduce((sum, file) => sum + file.size, 0);
+    if (total > MAX_PARTNER_APPLICATION_TOTAL_DOCUMENT_BYTES) {
+      setErrors((current) => ({ ...current, documents: 'Documents may total no more than 15 MB.' }));
+      return;
+    }
+    setDocuments([
+      ...documents,
+      ...chosen.map((file) => ({
+        id: crypto.randomUUID(),
+        file,
+        title: file.name.replace(/\.[^.]+$/, '').slice(0, 160),
+        description: '',
+      })),
+    ]);
+    setErrors((current) => ({ ...current, documents: undefined }));
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -68,6 +131,17 @@ export default function PublicPartnerApplication() {
     if (listed.some((c) => c.email.trim() && !z.string().email().safeParse(c.email.trim()).success)) {
       next.contacts = 'Check the contact email addresses.';
     }
+    if (documents.some((document) => !document.title.trim())) next.documents = 'Give every document a title.';
+    const listedReferences = references.filter((reference) => reference.institution_name.trim());
+    const incompleteReference = references.some((reference) => !reference.institution_name.trim()
+      && [reference.contact_name, reference.contact_title, reference.contact_email, reference.contact_phone, reference.notes]
+        .some((value) => value.trim()));
+    if (incompleteReference) {
+      next.references = 'Enter an institution name or remove the incomplete reference.';
+    } else if (listedReferences.some((reference) => reference.contact_email.trim()
+      && !z.string().email().safeParse(reference.contact_email.trim()).success)) {
+      next.references = 'Check the reference email addresses.';
+    }
     setErrors(next);
     if (Object.keys(next).length > 0) {
       setFormError('Please correct the highlighted fields.');
@@ -76,28 +150,42 @@ export default function PublicPartnerApplication() {
 
     setSubmitting(true);
     try {
+      const payload = {
+        companyName,
+        shortDescription,
+        description,
+        memberOffer,
+        websiteUrl,
+        categories: [...new Set(categories.split(',').map((c) => c.trim()).filter(Boolean))].slice(0, 8),
+        requestedLevel: requestedLevel === 'unsure' ? null : requestedLevel,
+        submitterName,
+        submitterTitle,
+        submitterEmail,
+        submitterPhone,
+        contacts: listed.map((c) => ({ name: c.name, title: c.title, email: c.email.trim(), phone: c.phone })),
+        documents: documents.map((document) => ({
+          title: document.title.trim(),
+          description: document.description.trim(),
+        })),
+        institutionReferences: listedReferences.map((reference) => ({
+          institutionName: reference.institution_name.trim(),
+          contactName: reference.contact_name.trim(),
+          contactTitle: reference.contact_title.trim(),
+          contactEmail: reference.contact_email.trim(),
+          contactPhone: reference.contact_phone.trim(),
+          notes: reference.notes.trim(),
+        })),
+        logoBase64: logo ? await readBase64(logo) : null,
+        fax,
+      };
+      const formData = new FormData();
+      formData.append('payload', JSON.stringify(payload));
+      documents.forEach((document, index) => formData.append(`document_${index}`, document.file, document.file.name));
+
       const response = await fetch(SUBMIT_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-        },
-        body: JSON.stringify({
-          companyName,
-          shortDescription,
-          description,
-          memberOffer,
-          websiteUrl,
-          categories: [...new Set(categories.split(',').map((c) => c.trim()).filter(Boolean))].slice(0, 8),
-          requestedLevel: requestedLevel === 'unsure' ? null : requestedLevel,
-          submitterName,
-          submitterTitle,
-          submitterEmail,
-          submitterPhone,
-          contacts: listed.map((c) => ({ name: c.name, title: c.title, email: c.email.trim(), phone: c.phone })),
-          logoBase64: logo ? await readBase64(logo) : null,
-          fax,
-        }),
+        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
+        body: formData,
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) {
@@ -266,6 +354,128 @@ export default function PublicPartnerApplication() {
                   <Button type="button" variant="outline" size="sm" onClick={() => setContacts([...contacts, { name: '', title: '', email: '', phone: '' }])}>
                     <Plus className="mr-2 h-4 w-4" />
                     Add a contact
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" />Documents &amp; Resources</CardTitle>
+                <CardDescription>
+                  Share product sheets, service overviews, pricing information or other resources for members.
+                  Up to {MAX_PARTNER_APPLICATION_DOCUMENTS} files, 5 MB each and 15 MB total.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {documents.map((document, index) => (
+                  <div key={document.id} className="space-y-3 rounded-md border border-border p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 break-all text-sm text-muted-foreground">
+                        {document.file.name} · {formatSize(document.file.size)}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0 text-destructive"
+                        aria-label={`Remove document ${index + 1}`}
+                        onClick={() => setDocuments(documents.filter((item) => item.id !== document.id))}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor={`document-title-${document.id}`}>Document title *</Label>
+                        <Input
+                          id={`document-title-${document.id}`}
+                          value={document.title}
+                          maxLength={160}
+                          onChange={(event) => updateDocument(document.id, { title: event.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor={`document-description-${document.id}`}>Description (optional)</Label>
+                        <Input
+                          id={`document-description-${document.id}`}
+                          value={document.description}
+                          maxLength={300}
+                          onChange={(event) => updateDocument(document.id, { description: event.target.value })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {fieldError('documents')}
+                {documents.length < MAX_PARTNER_APPLICATION_DOCUMENTS && (
+                  <div className="space-y-1">
+                    <Label htmlFor="application-documents" className="sr-only">Attach documents</Label>
+                    <Input
+                      id="application-documents"
+                      type="file"
+                      multiple
+                      accept={PARTNER_APPLICATION_DOCUMENT_ACCEPT}
+                      onChange={(event) => {
+                        addDocuments(event.target.files);
+                        event.currentTarget.value = '';
+                      }}
+                    />
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Upload className="h-3.5 w-3.5" />PDF, Word, Excel, PowerPoint, PNG, JPG or WebP.
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><GraduationCap className="h-5 w-5 text-primary" />Current higher education institution references</CardTitle>
+                <CardDescription>
+                  Add colleges or universities that currently use your products or services and can speak with HESS members.
+                  Reference contact details are optional.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {references.map((reference, index) => (
+                  <div key={index} className="space-y-3 rounded-md border border-border p-3">
+                    <div className="flex items-end gap-2">
+                      <div className="flex-1 space-y-1">
+                        <Label htmlFor={`reference-institution-${index}`}>Institution name *</Label>
+                        <Input
+                          id={`reference-institution-${index}`}
+                          value={reference.institution_name}
+                          maxLength={200}
+                          placeholder="College or university"
+                          onChange={(event) => updateReference(index, { institution_name: event.target.value })}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0 text-destructive"
+                        aria-label={`Remove institution reference ${index + 1}`}
+                        onClick={() => setReferences(references.filter((_, i) => i !== index))}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Input aria-label={`Reference ${index + 1} contact name`} placeholder="Reference contact name (optional)" value={reference.contact_name} maxLength={120} onChange={(event) => updateReference(index, { contact_name: event.target.value })} />
+                      <Input aria-label={`Reference ${index + 1} contact title`} placeholder="Contact title (optional)" value={reference.contact_title} maxLength={120} onChange={(event) => updateReference(index, { contact_title: event.target.value })} />
+                      <Input aria-label={`Reference ${index + 1} contact email`} placeholder="Contact email (optional)" type="email" value={reference.contact_email} maxLength={255} onChange={(event) => updateReference(index, { contact_email: event.target.value })} />
+                      <Input aria-label={`Reference ${index + 1} contact phone`} placeholder="Contact phone (optional)" type="tel" value={reference.contact_phone} maxLength={40} onChange={(event) => updateReference(index, { contact_phone: event.target.value })} />
+                    </div>
+                    <Textarea aria-label={`Reference ${index + 1} notes`} placeholder="Products used, relationship or other notes (optional)" rows={2} value={reference.notes} maxLength={1000} onChange={(event) => updateReference(index, { notes: event.target.value })} />
+                  </div>
+                ))}
+                {fieldError('references')}
+                {references.length < MAX_PARTNER_APPLICATION_REFERENCES && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setReferences([...references, emptyReference()])}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add an institution reference
                   </Button>
                 )}
               </CardContent>

@@ -8,6 +8,7 @@ import {
   PARTNER_LEVEL_LABELS,
   approvedEmail,
   declinedEmail,
+  partnerApplicationReferenceSummary,
   partnerLevelKind,
   slugify,
   textToHtml,
@@ -143,7 +144,92 @@ Deno.serve(async (req) => {
             display_order: index,
           })),
       );
-      if (contactError) console.error('[partner-application-review] contacts insert failed', contactError);
+      const rollbackPartner = async (message: string) => {
+        await service.from('business_partner_reference_summaries').delete().eq('partner_id', partner.id);
+        await service.from('business_partner_references').delete().eq('partner_id', partner.id);
+        await service.from('business_partner_files').delete().eq('partner_id', partner.id);
+        await service.from('business_partner_contacts').delete().eq('partner_id', partner.id);
+        await service.from('business_partners').delete().eq('id', partner.id);
+        await service.from('business_partner_applications').update({
+          status: app.status,
+          approved_level: app.approved_level,
+          admin_note: app.admin_note,
+          reviewed_by: app.reviewed_by,
+          reviewed_at: app.reviewed_at,
+          partner_id: null,
+        }).eq('id', app.id);
+        return json({ error: message }, 500);
+      };
+      if (contactError) {
+        console.error('[partner-application-review] contacts insert failed', contactError);
+        return rollbackPartner('The partner listing could not be created with its contacts. Nothing was changed.');
+      }
+
+      const documents = (Array.isArray(app.documents) ? app.documents : [])
+        .filter((document: { file_path?: string; file_name?: string }) => document?.file_path && document?.file_name);
+      if (documents.length) {
+        const { error: documentError } = await service.from('business_partner_files').insert(
+          documents.map((document: {
+            title?: string;
+            description?: string | null;
+            file_path: string;
+            file_name: string;
+            mime_type?: string | null;
+            size_bytes?: number | null;
+          }, index: number) => ({
+            partner_id: partner.id,
+            title: String(document.title || document.file_name).trim().slice(0, 160) || 'Document',
+            description: document.description ? String(document.description).slice(0, 300) : null,
+            file_path: document.file_path,
+            file_name: String(document.file_name).slice(0, 255),
+            mime_type: document.mime_type ? String(document.mime_type).slice(0, 150) : null,
+            size_bytes: document.size_bytes ?? null,
+            display_order: index,
+          })),
+        );
+        if (documentError) {
+          console.error('[partner-application-review] documents insert failed', documentError);
+          return rollbackPartner('The partner listing could not be created with its documents. Nothing was changed.');
+        }
+      }
+
+      const references = (Array.isArray(app.institution_references) ? app.institution_references : [])
+        .filter((reference: { institution_name?: string }) => reference?.institution_name?.trim());
+      if (references.length) {
+        const { error: referenceError } = await service.from('business_partner_references').insert(
+          references.map((reference: {
+            institution_name: string;
+            contact_name?: string | null;
+            contact_title?: string | null;
+            contact_email?: string | null;
+            contact_phone?: string | null;
+            notes?: string | null;
+          }, index: number) => ({
+            partner_id: partner.id,
+            organization_id: null,
+            institution_name: reference.institution_name.trim().slice(0, 200),
+            contact_name: reference.contact_name?.trim().slice(0, 120) || null,
+            contact_title: reference.contact_title?.trim().slice(0, 120) || null,
+            contact_email: reference.contact_email?.trim().slice(0, 255) || null,
+            contact_phone: reference.contact_phone?.trim().slice(0, 40) || null,
+            notes: reference.notes?.trim().slice(0, 1000) || null,
+            display_order: index,
+          })),
+        );
+        if (referenceError) {
+          console.error('[partner-application-review] references insert failed', referenceError);
+          return rollbackPartner('The partner listing could not be created with its institution references. Nothing was changed.');
+        }
+
+        const { error: summaryError } = await service.from('business_partner_reference_summaries').insert({
+          partner_id: partner.id,
+          summary: partnerApplicationReferenceSummary(references),
+        });
+        if (summaryError) {
+          console.error('[partner-application-review] reference summary insert failed', summaryError);
+          return rollbackPartner('The partner listing could not display its institution references. Nothing was changed.');
+        }
+      }
 
       await service.from('business_partner_applications').update({ partner_id: partner.id }).eq('id', app.id);
       email = approvedEmail({

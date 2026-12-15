@@ -69,6 +69,50 @@ export function imageExtension(bytes: Uint8Array): 'png' | 'jpg' | 'webp' | null
   return null;
 }
 
+export type PartnerApplicationReference = {
+  institution_name: string;
+  contact_name?: string | null;
+  contact_title?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  notes?: string | null;
+};
+
+/** Names displayed by the existing member-only institution references section. */
+export function partnerApplicationReferenceSummary(references: PartnerApplicationReference[]): string {
+  return references.map((reference) => reference.institution_name.trim()).filter(Boolean).join('\n');
+}
+
+/** Verifies the bytes and extension of public document uploads before they enter private storage. */
+export function documentExtension(fileName: string, bytes: Uint8Array): string | null {
+  const extension = fileName.toLowerCase().split('.').pop() ?? '';
+  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to));
+  if (extension === 'pdf' && ascii(0, 5) === '%PDF-') return 'pdf';
+  if (['doc', 'xls', 'ppt'].includes(extension)
+    && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return extension;
+  if (['docx', 'xlsx', 'pptx'].includes(extension) && bytes[0] === 0x50 && bytes[1] === 0x4b) return extension;
+  const image = imageExtension(bytes);
+  if ((extension === 'jpg' || extension === 'jpeg') && image === 'jpg') return 'jpg';
+  if ((extension === 'png' || extension === 'webp') && image === extension) return extension;
+  return null;
+}
+
+export function documentMimeType(extension: string): string {
+  const types: Record<string, string> = {
+    pdf: 'application/pdf',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    webp: 'image/webp',
+  };
+  return types[extension] ?? 'application/octet-stream';
+}
+
 const p = (html: string) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#334155;">${html}</p>`;
 const h = (text: string) => `<h1 style="margin:0 0 14px;font-size:20px;line-height:1.3;color:#0f172a;">${escapeHtml(text)}</h1>`;
 const noteBlock = (note: string | null | undefined) =>
@@ -112,6 +156,8 @@ export function newApplicationEmail(input: {
   submitterEmail: string;
   shortDescription: string | null;
   websiteUrl: string | null;
+  documentCount?: number;
+  referenceCount?: number;
 }) {
   const row = (label: string, value: string | null) =>
     value ? `<tr><td style="padding:6px 12px 6px 0;font-size:13px;color:#64748b;vertical-align:top;">${label}</td><td style="padding:6px 0;font-size:14px;color:#0f172a;">${escapeHtml(value)}</td></tr>` : '';
@@ -125,6 +171,8 @@ export function newApplicationEmail(input: {
         row('Requested status', input.requestedLevel ? PARTNER_LEVEL_LABELS[input.requestedLevel] : 'Not specified'),
         row('Submitted by', `${input.submitterName} (${input.submitterEmail})`),
         row('Website', input.websiteUrl),
+        row('Documents', input.documentCount ? String(input.documentCount) : null),
+        row('Institution references', input.referenceCount ? String(input.referenceCount) : null),
         row('Summary', input.shortDescription),
       ].join('')}</table>`,
       p(`<a href="${PORTAL_URL}/admin/partners?tab=applications" style="color:#2563eb;">Review applications</a>`),

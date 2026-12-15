@@ -257,7 +257,9 @@ export type Database = {
           created_at: string
           decision_emailed_at: string | null
           description: string | null
+          documents: NonNullable<Json>
           id: string
+          institution_references: NonNullable<Json>
           logo_url: string | null
           member_offer: string | null
           partner_id: string | null
@@ -283,7 +285,9 @@ export type Database = {
           created_at?: string
           decision_emailed_at?: string | null
           description?: string | null
+          documents?: NonNullable<Json>
           id?: string
+          institution_references?: NonNullable<Json>
           logo_url?: string | null
           member_offer?: string | null
           partner_id?: string | null
@@ -308,7 +312,9 @@ export type Database = {
           created_at?: string
           decision_emailed_at?: string | null
           description?: string | null
+          documents?: NonNullable<Json>
           id?: string
+          institution_references?: NonNullable<Json>
           logo_url?: string | null
           member_offer?: string | null
           partner_id?: string | null

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Loader2, Plus, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, FileText, GraduationCap, Loader2, Plus, Trash2, Upload, XCircle } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,15 +8,22 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { getPartnerFileUrl, uploadPartnerDocument } from '@/hooks/useBusinessPartners';
 import {
   useReviewPartnerApplication,
   useSavePartnerApplication,
   type PartnerApplicationFields,
 } from '@/hooks/usePartnerApplications';
 import {
+  MAX_PARTNER_APPLICATION_DOCUMENT_BYTES,
+  MAX_PARTNER_APPLICATION_DOCUMENTS,
+  MAX_PARTNER_APPLICATION_REFERENCES,
+  PARTNER_APPLICATION_DOCUMENT_ACCEPT,
   PARTNER_LEVEL_LABELS,
   type PartnerApplication,
   type PartnerApplicationContact,
+  type PartnerApplicationDocument,
+  type PartnerApplicationReference,
   type PartnerLevelKind,
 } from '@/lib/partnerApplications';
 
@@ -45,6 +52,10 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
   const [submitterEmail, setSubmitterEmail] = useState(application?.submitter_email ?? '');
   const [submitterPhone, setSubmitterPhone] = useState(application?.submitter_phone ?? '');
   const [contacts, setContacts] = useState<PartnerApplicationContact[]>(application?.contacts ?? []);
+  const [documents, setDocuments] = useState<PartnerApplicationDocument[]>(application?.documents ?? []);
+  const [references, setReferences] = useState<PartnerApplicationReference[]>(application?.institution_references ?? []);
+  const [uploading, setUploading] = useState(false);
+  const [downloading, setDownloading] = useState<string | null>(null);
   const [level, setLevel] = useState<PartnerLevelKind>(
     application?.approved_level ?? application?.requested_level ?? 'affiliate',
   );
@@ -52,13 +63,24 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
   const [notify, setNotify] = useState(true);
 
   const approved = application?.status === 'approved';
-  const busy = save.isPending || review.isPending;
+  const busy = save.isPending || review.isPending || uploading;
 
   const fields = (): PartnerApplicationFields | null => {
     if (!companyName.trim() || !submitterName.trim() || !EMAIL.test(submitterEmail.trim())) {
       toast({
         title: 'Missing details',
         description: 'Company name, submitter name and a valid submitter email are required.',
+        variant: 'destructive',
+      });
+      return null;
+    }
+    const incompleteReference = references.some((reference) => !reference.institution_name?.trim()
+      && [reference.contact_name, reference.contact_title, reference.contact_email, reference.contact_phone, reference.notes]
+        .some((value) => value?.trim()));
+    if (incompleteReference || references.some((reference) => reference.contact_email && !EMAIL.test(reference.contact_email.trim()))) {
+      toast({
+        title: 'Check institution references',
+        description: 'Each reference needs an institution name and a valid contact email when one is entered.',
         variant: 'destructive',
       });
       return null;
@@ -76,6 +98,22 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
       submitter_email: submitterEmail.trim().toLowerCase(),
       submitter_phone: submitterPhone.trim() || null,
       contacts: contacts.filter((c) => c.name.trim()),
+      documents: documents.map((document, index) => ({
+        ...document,
+        title: document.title.trim() || document.file_name,
+        description: document.description?.trim() || null,
+        display_order: index,
+      })),
+      institution_references: references
+        .filter((reference) => reference.institution_name?.trim())
+        .map((reference) => ({
+          institution_name: reference.institution_name.trim(),
+          contact_name: reference.contact_name?.trim() || null,
+          contact_title: reference.contact_title?.trim() || null,
+          contact_email: reference.contact_email?.trim().toLowerCase() || null,
+          contact_phone: reference.contact_phone?.trim() || null,
+          notes: reference.notes?.trim() || null,
+        })),
     };
   };
 
@@ -102,6 +140,44 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
 
   const updateContact = (index: number, patch: Partial<PartnerApplicationContact>) =>
     setContacts(contacts.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+  const updateDocument = (index: number, patch: Partial<PartnerApplicationDocument>) =>
+    setDocuments(documents.map((document, i) => i === index ? { ...document, ...patch } : document));
+  const updateReference = (index: number, patch: Partial<PartnerApplicationReference>) =>
+    setReferences(references.map((reference, i) => i === index ? { ...reference, ...patch } : reference));
+
+  const addDocument = async (file?: File) => {
+    if (!file) return;
+    if (documents.length >= MAX_PARTNER_APPLICATION_DOCUMENTS) return;
+    if (!/\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|webp)$/i.test(file.name) || file.size <= 0 || file.size > MAX_PARTNER_APPLICATION_DOCUMENT_BYTES) {
+      toast({ title: 'Unsupported document', description: 'Use a supported file type, 5 MB or smaller.', variant: 'destructive' });
+      return;
+    }
+    setUploading(true);
+    try {
+      const uploaded = await uploadPartnerDocument(file);
+      setDocuments([...documents, {
+        ...uploaded,
+        title: file.name.replace(/\.[^.]+$/, '').slice(0, 160),
+        description: '',
+        display_order: documents.length,
+      }]);
+    } catch (error: any) {
+      toast({ title: 'Upload failed', description: error?.message || 'Could not upload this document.', variant: 'destructive' });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const downloadDocument = async (document: PartnerApplicationDocument) => {
+    setDownloading(document.file_path);
+    try {
+      window.open(await getPartnerFileUrl(document.file_path), '_blank', 'noopener,noreferrer');
+    } catch (error: any) {
+      toast({ title: 'Download unavailable', description: error?.message || 'Please try again.', variant: 'destructive' });
+    } finally {
+      setDownloading(null);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -191,6 +267,88 @@ export function PartnerApplicationDialog({ open, onOpenChange, application }: Pr
               <Button type="button" variant="outline" size="sm" onClick={() => setContacts([...contacts, { name: '', title: '', email: '', phone: '' }])}>
                 <Plus className="mr-2 h-4 w-4" />
                 Add contact
+              </Button>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><FileText className="h-4 w-4" />Documents &amp; Resources</h3>
+              <p className="text-xs text-muted-foreground">These files are added to the approved partner listing for signed-in members to download.</p>
+            </div>
+            {documents.length === 0 && <p className="text-sm text-muted-foreground">No documents submitted.</p>}
+            {documents.map((document, index) => (
+              <div key={document.file_path} className="space-y-3 rounded-md border border-border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 break-all text-xs text-muted-foreground">{document.file_name}</p>
+                  <div className="flex shrink-0 gap-1">
+                    <Button type="button" variant="ghost" size="sm" disabled={downloading === document.file_path} onClick={() => downloadDocument(document)}>
+                      <Download className="mr-1 h-4 w-4" />{downloading === document.file_path ? 'Preparing…' : 'Open'}
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" className="text-destructive" aria-label={`Remove document ${index + 1}`} onClick={() => setDocuments(documents.filter((_, i) => i !== index))}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor={`app-document-title-${index}`}>Document title</Label>
+                    <Input id={`app-document-title-${index}`} value={document.title} maxLength={160} onChange={(event) => updateDocument(index, { title: event.target.value })} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`app-document-description-${index}`}>Description (optional)</Label>
+                    <Input id={`app-document-description-${index}`} value={document.description ?? ''} maxLength={300} onChange={(event) => updateDocument(index, { description: event.target.value })} />
+                  </div>
+                </div>
+              </div>
+            ))}
+            {documents.length < MAX_PARTNER_APPLICATION_DOCUMENTS && (
+              <div className="flex items-center gap-3">
+                <Input
+                  aria-label="Add application document"
+                  type="file"
+                  accept={PARTNER_APPLICATION_DOCUMENT_ACCEPT}
+                  disabled={uploading}
+                  onChange={async (event) => {
+                    await addDocument(event.target.files?.[0]);
+                    event.currentTarget.value = '';
+                  }}
+                />
+                {uploading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Upload className="h-4 w-4 shrink-0 text-muted-foreground" />}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">Up to {MAX_PARTNER_APPLICATION_DOCUMENTS} files, 5 MB each. Save changes after adding or removing a document.</p>
+          </section>
+
+          <section className="space-y-3">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><GraduationCap className="h-4 w-4" />Current higher education institution references</h3>
+              <p className="text-xs text-muted-foreground">Institution names appear on the approved partner listing for signed-in members.</p>
+            </div>
+            {references.length === 0 && <p className="text-sm text-muted-foreground">No institution references submitted.</p>}
+            {references.map((reference, index) => (
+              <div key={index} className="space-y-3 rounded-md border border-border p-3">
+                <div className="flex items-end gap-2">
+                  <div className="flex-1 space-y-1">
+                    <Label htmlFor={`app-reference-institution-${index}`}>Institution name</Label>
+                    <Input id={`app-reference-institution-${index}`} value={reference.institution_name} maxLength={200} onChange={(event) => updateReference(index, { institution_name: event.target.value })} />
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" aria-label={`Remove institution reference ${index + 1}`} onClick={() => setReferences(references.filter((_, i) => i !== index))}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input aria-label={`Reference ${index + 1} contact name`} placeholder="Contact name (optional)" value={reference.contact_name ?? ''} maxLength={120} onChange={(event) => updateReference(index, { contact_name: event.target.value })} />
+                  <Input aria-label={`Reference ${index + 1} contact title`} placeholder="Contact title (optional)" value={reference.contact_title ?? ''} maxLength={120} onChange={(event) => updateReference(index, { contact_title: event.target.value })} />
+                  <Input aria-label={`Reference ${index + 1} contact email`} type="email" placeholder="Contact email (optional)" value={reference.contact_email ?? ''} maxLength={255} onChange={(event) => updateReference(index, { contact_email: event.target.value })} />
+                  <Input aria-label={`Reference ${index + 1} contact phone`} placeholder="Contact phone (optional)" value={reference.contact_phone ?? ''} maxLength={40} onChange={(event) => updateReference(index, { contact_phone: event.target.value })} />
+                </div>
+                <Textarea aria-label={`Reference ${index + 1} notes`} rows={2} placeholder="Products used, relationship or other notes (optional)" value={reference.notes ?? ''} maxLength={1000} onChange={(event) => updateReference(index, { notes: event.target.value })} />
+              </div>
+            ))}
+            {references.length < MAX_PARTNER_APPLICATION_REFERENCES && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setReferences([...references, { institution_name: '', contact_name: '', contact_title: '', contact_email: '', contact_phone: '', notes: '' }])}>
+                <Plus className="mr-2 h-4 w-4" />Add institution reference
               </Button>
             )}
           </section>

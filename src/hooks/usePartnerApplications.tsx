@@ -25,7 +25,7 @@ export type PartnerApplicationFields = Pick<
   PartnerApplication,
   | 'company_name' | 'short_description' | 'description' | 'member_offer' | 'website_url'
   | 'categories' | 'requested_level' | 'submitter_name' | 'submitter_title'
-  | 'submitter_email' | 'submitter_phone' | 'contacts'
+  | 'submitter_email' | 'submitter_phone' | 'contacts' | 'documents' | 'institution_references'
 >;
 
 export const useSavePartnerApplication = () => {
@@ -75,8 +75,22 @@ export const useDeletePartnerApplication = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      const { data: application, error: loadError } = await (supabase as any)
+        .from(TABLE)
+        .select('status, documents')
+        .eq('id', id)
+        .single();
+      if (loadError) throw loadError;
       const { error } = await (supabase as any).from(TABLE).delete().eq('id', id);
       if (error) throw error;
+      // Approved listings keep using the same files after their application is removed.
+      if (application.status !== 'approved') {
+        const paths = (application.documents ?? []).map((document: { file_path?: string }) => document.file_path).filter(Boolean);
+        if (paths.length) {
+          const { error: storageError } = await supabase.storage.from('partner-files').remove(paths);
+          if (storageError) console.error('Could not remove deleted application documents', storageError);
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: KEY });

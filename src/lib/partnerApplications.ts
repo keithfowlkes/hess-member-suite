@@ -40,6 +40,38 @@ export interface PartnerApplicationContact {
   phone?: string | null;
 }
 
+export interface PartnerApplicationDocument {
+  title: string;
+  description?: string | null;
+  file_path: string;
+  file_name: string;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+  display_order?: number;
+}
+
+export interface PartnerApplicationReference {
+  institution_name: string;
+  contact_name?: string | null;
+  contact_title?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  notes?: string | null;
+}
+
+export const MAX_PARTNER_APPLICATION_DOCUMENTS = 5;
+export const MAX_PARTNER_APPLICATION_DOCUMENT_BYTES = 5 * 1024 * 1024;
+export const MAX_PARTNER_APPLICATION_TOTAL_DOCUMENT_BYTES = 15 * 1024 * 1024;
+export const MAX_PARTNER_APPLICATION_REFERENCES = 10;
+export const PARTNER_APPLICATION_DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp';
+
+/** Institution names shown on the approved partner's member-only references section. */
+export function partnerApplicationReferenceSummary(
+  references: Array<Pick<PartnerApplicationReference, 'institution_name'>>,
+): string {
+  return references.map((reference) => reference.institution_name.trim()).filter(Boolean).join('\n');
+}
+
 export interface PartnerApplication {
   id: string;
   company_name: string;
@@ -55,6 +87,8 @@ export interface PartnerApplication {
   submitter_email: string;
   submitter_phone: string | null;
   contacts: PartnerApplicationContact[];
+  documents: PartnerApplicationDocument[];
+  institution_references: PartnerApplicationReference[];
   status: PartnerApplicationStatus;
   approved_level: PartnerLevelKind | null;
   admin_note: string | null;
