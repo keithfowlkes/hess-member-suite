@@ -174,7 +174,12 @@ export function PartnerApplicationsPanel({ readOnly = false, hideHeading = false
               </div>
               {readOnly && isPendingPartnerApplication(application.status) && (
                 <div className="flex shrink-0 items-center">
-                  <Button variant="outline" size="sm" onClick={() => setDialog({ application })}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`View application for ${application.company_name}`}
+                    onClick={() => setDialog({ application })}
+                  >
                     <Eye className="mr-1 h-4 w-4" />
                     View application
                   </Button>
