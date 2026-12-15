@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import coalitionLogo from '@/assets/coalition-college-cost-savings.png.asset.json';
 import { CheckCircle2, FileText, GraduationCap, Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -209,11 +210,16 @@ export default function PublicPartnerApplication() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-3xl items-center px-4 py-4">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-6 px-4 py-4">
           <img
             src="/lovable-uploads/06437c29-40c8-489a-b779-616d8fc6ab04.png"
             alt="HESS Consortium"
-            className="h-10 w-auto object-contain"
+            className="h-[60px] w-auto shrink-0 object-contain"
+          />
+          <img
+            src={coalitionLogo.url}
+            alt="Coalition for College Cost Savings"
+            className="h-[60px] w-auto shrink-0 object-contain"
           />
         </div>
       </header>
