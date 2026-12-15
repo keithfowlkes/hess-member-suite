@@ -197,3 +197,6 @@ verify_jwt = false
 
 [functions.partner-application-review]
 verify_jwt = true
+
+[functions.board-activity]
+verify_jwt = true

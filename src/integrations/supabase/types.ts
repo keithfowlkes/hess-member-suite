@@ -3439,10 +3439,7 @@ export type Database = {
         Args: { _organization?: string }
         Returns: Json
       }
-      get_board_activity_summary: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
+      get_board_activity_summary: { Args: { _user_id: string }; Returns: Json }
       get_board_member_revenue_summary: {
         Args: Record<PropertyKey, never>
         Returns: Json

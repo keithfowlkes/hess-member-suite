@@ -11,7 +11,7 @@ import { usePendingRegistrations } from '@/hooks/usePendingRegistrations';
 import { useMemberRegistrationUpdates } from '@/hooks/useMemberRegistrationUpdates';
 import { useUnreadMessageCount } from '@/hooks/useUserMessages';
 import { useSurveys } from '@/hooks/useSurveys';
-import { usePartnerProgramInterests } from '@/hooks/usePartnerProgramInterests';
+import { useBoardActivity } from '@/hooks/useBoardActivity';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -99,6 +99,7 @@ export function AppSidebar() {
   }, [user]);
   
   const boardAccess = getBoardOfDirectorsAccess(userRoles);
+  const { updatedTabs: boardUpdatedTabs } = useBoardActivity(boardAccess.canViewPage && Boolean(user));
   
   // Member fee information visibility is now driven by the "Enable online payments"
   // toggle in Admin Panel → Settings → Online Payments.
@@ -115,9 +116,6 @@ export function AppSidebar() {
   const { pendingRegistrations } = usePendingRegistrations();
   const { registrationUpdates } = useMemberRegistrationUpdates();
   const { data: unreadMessageCount = 0 } = useUnreadMessageCount();
-  
-  // Fetch partner program interests count for admin badge (uses unviewedCount for admin view)
-  const { badgeCount: partnerInterestCount } = usePartnerProgramInterests(true);
   
   // Fetch surveys and user's responses to calculate unanswered surveys count
   const { data: surveys = [] } = useSurveys();
@@ -253,8 +251,7 @@ export function AppSidebar() {
                 const showMasterDashboardBadge = isViewingAsAdmin && item.id === 'dashboard' && totalPendingActions > 0;
                 const showUserMessagesBadge = isViewingAsAdmin && item.id === 'user-messages' && (item as any).badge > 0;
                 const showSurveysBadge = !isViewingAsAdmin && item.id === 'surveys' && unansweredSurveysCount > 0;
-                // Cohort interest notifications now live inside Board of Directors.
-                const showCohortBadge = isViewingAsAdmin && item.id === 'board' && partnerInterestCount > 0;
+                const showBoardBadge = item.id === 'board' && boardUpdatedTabs.length > 0;
                 
                 return (
                   <SidebarMenuItem key={item.id}>
@@ -262,10 +259,17 @@ export function AppSidebar() {
                        <NavLink 
                          to={item.url} 
                          end 
-                         className={({ isActive }) => getNavCls({ isActive })}
+                         className={({ isActive }) => cn('relative', getNavCls({ isActive }))}
                          onClick={() => console.log('Navigating to:', item.url)}
                        >
                         <Icon className="h-4 w-4" />
+                        {isCollapsed && showBoardBadge && (
+                          <span
+                            className="absolute right-1 top-1 h-2 w-2 rounded-full bg-destructive"
+                            role="status"
+                            aria-label={`${boardUpdatedTabs.length} Board of Directors tabs have new information`}
+                          />
+                        )}
                         {!isCollapsed && (
                           <div className="flex items-center justify-between w-full">
                             <span>{item.title}</span>
@@ -293,12 +297,13 @@ export function AppSidebar() {
                                 {unansweredSurveysCount}
                               </Badge>
                             )}
-                            {showCohortBadge && (
-                              <Badge 
-                                variant="destructive" 
+                            {showBoardBadge && (
+                              <Badge
+                                variant="destructive"
                                 className="h-4 w-4 p-0 flex items-center justify-center text-xs ml-auto"
+                                title={`${boardUpdatedTabs.length} Board of Directors tabs have new information`}
                               >
-                                {partnerInterestCount}
+                                {boardUpdatedTabs.length}
                               </Badge>
                             )}
                           </div>

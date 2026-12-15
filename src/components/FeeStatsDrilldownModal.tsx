@@ -130,7 +130,7 @@ export function FeeStatsDrilldownContent({
         </div>
       )}
 
-      <ScrollArea className="mt-4 max-h-[55vh] pr-3">
+      <ScrollArea className="mt-4 h-[55vh] pr-3" data-testid="fee-organization-list">
         {sorted.length === 0 ? (
           <div className="py-8 text-center text-muted-foreground">
             <Building2 className="mx-auto mb-3 h-10 w-10 opacity-40" />

@@ -4,13 +4,16 @@ import { FileSignature, GraduationCap, Landmark, DollarSign } from 'lucide-react
 import { AppSidebar } from '@/components/AppSidebar';
 import { ContractInformationTab } from '@/components/board/ContractInformationTab';
 import { FeeStatsDrilldownContent } from '@/components/FeeStatsDrilldownModal';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
+import { useBoardActivity } from '@/hooks/useBoardActivity';
 import { useBoardMemberRevenue } from '@/hooks/useBoardMemberRevenue';
 import { supabase } from '@/integrations/supabase/client';
+import type { BoardTab } from '@/lib/boardActivity';
 import { getBoardOfDirectorsAccess } from '@/lib/boardOfDirectors';
 import CohortInformation from './CohortInformation';
 
@@ -91,15 +94,28 @@ export default function BoardOfDirectors() {
   }, [user]);
 
   const access = getBoardOfDirectorsAccess(roles);
-  const defaultTab = access.canViewCohorts ? 'cohorts' : 'revenue';
+  const { activity, markTabViewed } = useBoardActivity(access.canViewPage);
+  const defaultTab: BoardTab = access.canViewCohorts ? 'cohorts' : 'revenue';
   const requestedTab = searchParams.get('tab');
-  const activeTab = requestedTab === 'cohorts' && access.canViewCohorts
+  const activeTab: BoardTab = requestedTab === 'cohorts' && access.canViewCohorts
     ? 'cohorts'
     : requestedTab === 'revenue' && access.canViewRevenue
       ? 'revenue'
       : requestedTab === 'contracts' && access.canViewContracts
         ? 'contracts'
         : defaultTab;
+  const activeActivity = activity[activeTab];
+
+  useEffect(() => {
+    if (!access.canViewPage || !activeActivity.hasUpdates) return;
+    markTabViewed({ tab: activeTab, latestActivityAt: activeActivity.latestActivityAt });
+  }, [
+    access.canViewPage,
+    activeTab,
+    activeActivity.hasUpdates,
+    activeActivity.latestActivityAt,
+    markTabViewed,
+  ]);
 
   const selectTab = (tab: string) => {
     setSearchParams({ tab }, { replace: true });
@@ -152,18 +168,27 @@ export default function BoardOfDirectors() {
                     <TabsTrigger value="cohorts" className="gap-2">
                       <GraduationCap className="h-4 w-4" />
                       Your Cohort Information
+                      {activity.cohorts.hasUpdates && (
+                        <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">New</Badge>
+                      )}
                     </TabsTrigger>
                   )}
                   {access.canViewRevenue && (
                     <TabsTrigger value="revenue" className="gap-2">
                       <DollarSign className="h-4 w-4" />
                       Total Revenue Breakdown
+                      {activity.revenue.hasUpdates && (
+                        <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">New</Badge>
+                      )}
                     </TabsTrigger>
                   )}
                   {access.canViewContracts && (
                     <TabsTrigger value="contracts" className="gap-2">
                       <FileSignature className="h-4 w-4" />
                       Contract Information
+                      {activity.contracts.hasUpdates && (
+                        <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">New</Badge>
+                      )}
                     </TabsTrigger>
                   )}
                 </TabsList>
