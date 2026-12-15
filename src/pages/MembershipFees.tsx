@@ -63,6 +63,7 @@ import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { ScheduledEmailBatches } from '@/components/membership-fees/ScheduledEmailBatches';
 import { getCurrentInvoicePeriod, parseInvoiceDate, toInvoiceDateString } from '@/utils/invoicePeriod';
+import { getInvoiceRevenueWithoutCardFee, getMembershipFeeWithoutCardFee } from '@/lib/membershipFees';
 
 interface FeesStats {
   totalOrganizations: number;
@@ -3441,23 +3442,34 @@ export default function MembershipFees() {
             }
 
             if (drilldownType === 'revenue') {
-              // Only include organizations with a fee amount, sorted by amount desc via alpha in modal
+              const cardFee = Number(fullMemberFee) || 309.27;
+              const cardClearingFee = Number(stripeProcessingFee) || 9.27;
               const revenueOrgs = organizations
                 .filter(o => (o.annual_fee_amount || 0) > 0)
-                .map(o => ({ ...o, has_paid_invoice: paidOrgIds.has(o.id) }));
+                .map(o => ({
+                  ...o,
+                  annual_fee_amount: getMembershipFeeWithoutCardFee(o.annual_fee_amount, cardFee, cardClearingFee),
+                  has_paid_invoice: paidOrgIds.has(o.id),
+                }));
+              const baseTotalBilled = revenueOrgs.reduce((sum, org) => sum + Number(org.annual_fee_amount || 0), 0);
+              const basePaidRevenue = invoices
+                .filter((inv: any) => inv.status === 'paid')
+                .reduce((sum: number, inv: any) => sum + getInvoiceRevenueWithoutCardFee(inv, cardFee, cardClearingFee), 0);
+              const baseOutstanding = Math.max(baseTotalBilled - basePaidRevenue, 0);
+
               return (
                 <FeeStatsDrilldownModal
                   isOpen
                   onClose={() => setDrilldownType(null)}
                   title="Total Revenue Breakdown"
-                  description="Annual fees billed across all organizations, and revenue actually collected."
+                  description="Base annual dues and payments collected, excluding Stripe card clearing fees."
                   organizations={revenueOrgs as any}
                   amountLabel="Annual Fee"
                   showPaymentStatus
                   summary={[
-                    { label: 'Annual Total Billed', value: `$${stats.totalRevenue.toLocaleString()}` },
-                    { label: 'Current Paid Revenue', value: `$${paidRevenue.toLocaleString()}`, tone: 'success' },
-                    { label: 'Outstanding', value: `$${outstanding.toLocaleString()}`, tone: 'warning' },
+                    { label: 'Annual Total Billed', value: `$${baseTotalBilled.toLocaleString()}` },
+                    { label: 'Current Paid Revenue', value: `$${basePaidRevenue.toLocaleString()}`, tone: 'success' },
+                    { label: 'Outstanding', value: `$${baseOutstanding.toLocaleString()}`, tone: 'warning' },
                   ]}
                   getAmount={(org) => {
                     return org.annual_fee_amount ? Number(org.annual_fee_amount) : null;

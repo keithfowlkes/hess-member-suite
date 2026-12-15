@@ -12,3 +12,7 @@
 ## Arctic Security
 - Members read only their own organization's `arctic_scan_rows`; any cross-organization comparison comes from `get_arctic_peer_comparison()`, which returns combined figures only (no names, ids or per-organization rows, nothing under 5 institutions). Why: other institutions' security data must stay anonymous.
 - Risk level limits live in `src/lib/arcticSecurity.ts` and are mirrored in `get_arctic_peer_comparison()`; change both together. Why: the modal and the database must band institutions the same way.
+
+## Board of Directors
+- The Board of Directors menu, page, tabs, and revenue function require the explicit `board_member` role; `admin` and `cohort_leader` do not imply access. Why: board information is restricted to appointed board members only.
+- Base-dues calculations live in `src/lib/membershipFees.ts` and are mirrored in `get_board_member_revenue_summary()`; only card-priced amounts subtract the configured Stripe clearing fee, while base-price and custom fees stay unchanged. Why: board and admin breakdowns must show the same annual dues without altering invoice records.

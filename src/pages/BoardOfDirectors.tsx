@@ -27,7 +27,7 @@ function RevenueBreakdownTab() {
   return (
     <FeeStatsDrilldownContent
       title="Total Revenue Breakdown"
-      description="Annual fees billed across all organizations, and revenue actually collected."
+      description="Base annual dues and payments collected, excluding Stripe card clearing fees."
       organizations={revenue.organizations}
       amountLabel="Annual Fee"
       showPaymentStatus
