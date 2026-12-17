@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import 'altcha';
+import type {} from 'altcha/types/react';
 import { partnerApplicationErrorTarget } from '@/lib/partnerApplicationErrors';
 import coalitionLogo from '@/assets/coalition-college-cost-savings.png.asset.json';
 import { CheckCircle2, FileText, GraduationCap, Loader2, Plus, Trash2, Upload } from 'lucide-react';
@@ -23,6 +25,7 @@ const PRICING_DOCUMENT_ID = 'hess-discount-pricing';
 const PRICING_DOCUMENT_TITLE = 'HESS Discount Pricing Structure';
 const SUBMIT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/partner-application-submit`;
 
+interface AltchaWidgetElement extends HTMLElement { reset: () => void }
 interface Contact { name: string; title: string; email: string; phone: string }
 interface DocumentDraft { id: string; file: File; title: string; description: string }
 interface ReferenceDraft {
@@ -69,12 +72,35 @@ export default function PublicPartnerApplication() {
   const [references, setReferences] = useState<ReferenceDraft[]>([emptyReference()]);
   const [comments, setComments] = useState('');
   const [fax, setFax] = useState('');
+  const [altchaPayload, setAltchaPayload] = useState('');
+  const altchaWidget = useRef<AltchaWidgetElement>(null);
   const [errors, setErrors] = useState<Errors>({});
   const errorSummary = useRef<HTMLDivElement>(null);
   const [errorLabels, setErrorLabels] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    const widget = altchaWidget.current;
+    if (!widget) return;
+    const handleStateChange = (event: Event) => {
+      const { state, payload } = (event as CustomEvent<{ state: string; payload?: string }>).detail;
+      const verifiedPayload = state === 'verified' ? payload ?? '' : '';
+      setAltchaPayload(verifiedPayload);
+      if (verifiedPayload) {
+        setErrors((current) => ({ ...current, altcha: undefined }));
+        setFormError(null);
+      }
+    };
+    widget.addEventListener('statechange', handleStateChange);
+    return () => widget.removeEventListener('statechange', handleStateChange);
+  }, []);
+
+  const resetAltcha = () => {
+    setAltchaPayload('');
+    altchaWidget.current?.reset();
+  };
 
   const updateContact = (index: number, patch: Partial<Contact>) =>
     setContacts(contacts.map((c, i) => (i === index ? { ...c, ...patch } : c)));
@@ -132,7 +158,7 @@ export default function PublicPartnerApplication() {
         contactTitle: reference.contact_title, contactEmail: reference.contact_email,
         contactPhone: reference.contact_phone, notes: reference.notes,
       })),
-      logoBase64: logo ? 'selected' : '', comments, fax,
+      logoBase64: logo ? 'selected' : '', altcha: altchaPayload, comments, fax,
     };
     const parsed = partnerApplicationSchema.safeParse(values);
     const next: Errors = {};
@@ -177,6 +203,7 @@ export default function PublicPartnerApplication() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) {
+        resetAltcha();
         if (result.fields && typeof result.fields === 'object') {
           const serverErrors: Errors = {};
           const serverLabels: Record<string, string> = {};
@@ -196,6 +223,7 @@ export default function PublicPartnerApplication() {
       setSubmitted(true);
       window.scrollTo({ top: 0 });
     } catch {
+      resetAltcha();
       setFormError('Your application could not be sent. Please check your connection and try again.');
     } finally {
       setSubmitting(false);
@@ -562,6 +590,32 @@ export default function PublicPartnerApplication() {
               <label htmlFor="fax">Fax</label>
               <input id="fax" name="fax" tabIndex={-1} autoComplete="off" value={fax} onChange={(e) => setFax(e.target.value)} />
             </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Anti-spam verification *</CardTitle>
+                <CardDescription>Complete this verification before submitting your application.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div
+                  id="altcha-verification"
+                  tabIndex={-1}
+                  aria-invalid={!!errors.altcha}
+                  aria-describedby={errors.altcha ? 'altcha-error' : undefined}
+                  className={`rounded-md border p-4 focus:outline-none focus:ring-2 focus:ring-primary ${errors.altcha ? 'border-destructive ring-1 ring-destructive' : 'border-border'}`}
+                >
+                  <altcha-widget
+                    ref={altchaWidget}
+                    challenge={SUBMIT_URL}
+                    auto="off"
+                    name="altcha"
+                    workers={2}
+                    data-testid="altcha-widget"
+                  />
+                  {fieldError('altcha')}
+                </div>
+              </CardContent>
+            </Card>
 
             {formError && (
               <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">

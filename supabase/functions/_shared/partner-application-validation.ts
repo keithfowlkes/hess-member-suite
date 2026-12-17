@@ -43,6 +43,7 @@ export const partnerApplicationSchema = z.object({
     contactEmail: email, contactPhone: text(40), notes: text(1000),
   })).min(1, 'Add at least one complete institution reference.').max(10),
   logoBase64: text(1_400_000),
+  altcha: text(20_000),
   comments: z.string().trim().max(3000).optional().default(''),
   fax: z.string().max(200).optional().nullable(),
 });

@@ -10,13 +10,13 @@ const complete = () => ({
   contacts: [{ name: 'Pat Partner', title: 'Sales Director', email: 'pat@example.com', phone: '555-0101' }],
   documents: [{ title: 'HESS Discount Pricing Structure', description: '' }, { title: 'Product overview', description: 'Products for institutions' }],
   institutionReferences: [{ institutionName: 'Test College', contactName: 'Chris Contact', contactTitle: 'CIO', contactEmail: 'chris@example.edu', contactPhone: '555-0102', notes: 'Current customer' }],
-  logoBase64: 'aW1hZ2U=',
+  logoBase64: 'aW1hZ2U=', altcha: 'signed-verification-payload',
 });
 
 test('every public field except comments is required, including nested contacts and references', () => {
   const base = complete();
   assert.equal(partnerApplicationSchema.safeParse(base).success, true);
-  for (const key of ['companyName', 'shortDescription', 'description', 'websiteUrl', 'submitterName', 'submitterTitle', 'submitterEmail', 'submitterPhone', 'logoBase64', 'requestedLevel']) {
+  for (const key of ['companyName', 'shortDescription', 'description', 'websiteUrl', 'submitterName', 'submitterTitle', 'submitterEmail', 'submitterPhone', 'logoBase64', 'requestedLevel', 'altcha']) {
     assert.equal(partnerApplicationSchema.safeParse({ ...base, [key]: '   ' }).success, false, key);
     const missing: any = { ...base }; delete missing[key];
     assert.equal(partnerApplicationSchema.safeParse(missing).success, false, `missing ${key}`);

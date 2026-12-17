@@ -13,4 +13,7 @@ test('document errors use the original document id and missing uploads point to 
   assert.equal(partnerApplicationErrorTarget(['pricing'], []).id, 'pricing-document');
   assert.equal(partnerApplicationErrorTarget(['documents'], []).id, 'application-documents');
   assert.equal(partnerApplicationErrorTarget(['logoBase64'], []).id, 'logo');
+  assert.deepEqual(partnerApplicationErrorTarget(['altcha'], []), {
+    id: 'altcha-verification', label: 'Anti-spam verification',
+  });
 });

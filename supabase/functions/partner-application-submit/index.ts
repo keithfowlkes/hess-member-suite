@@ -3,6 +3,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { partnerApplicationSchema as BodySchema } from '../_shared/partner-application-validation.ts';
 import { getServiceClient } from '../_shared/auth.ts';
+import { createAltchaChallenge, verifyAltchaPayload } from '../_shared/altcha.ts';
 import { sendPollEmail } from '../_shared/meeting-polls.ts';
 import {
   documentExtension,
@@ -17,12 +18,23 @@ const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const MAX_TOTAL_DOCUMENT_BYTES = 15 * 1024 * 1024;
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  });
 
 const LONG_LIVED_SECONDS = 60 * 60 * 24 * 365 * 10;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method === 'GET') {
+    try {
+      return json(await createAltchaChallenge(Deno.env.get('ALTCHA_HMAC_KEY') ?? ''));
+    } catch (err) {
+      console.error('[partner-application-submit] ALTCHA challenge failed', err);
+      return json({ error: 'Anti-spam verification is temporarily unavailable. Please try again.' }, 500);
+    }
+  }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   try {
@@ -63,6 +75,33 @@ Deno.serve(async (req) => {
     }
 
     const service = getServiceClient();
+    const verification = await verifyAltchaPayload(body.altcha, Deno.env.get('ALTCHA_HMAC_KEY') ?? '');
+    if (!verification) {
+      return json({
+        error: 'Anti-spam verification is missing, expired or invalid. Please complete it again.',
+        fields: { altcha: ['Complete the anti-spam verification again.'] },
+      }, 400);
+    }
+
+    // Inserting the signed nonce atomically makes every verified challenge single-use.
+    const { error: challengeError } = await service.from('altcha_challenges').insert({
+      nonce: verification.nonce,
+      expires_at: verification.expiresAt.toISOString(),
+    });
+    if (challengeError) {
+      if (challengeError.code === '23505') {
+        return json({
+          error: 'This anti-spam verification has already been used. Please complete it again.',
+          fields: { altcha: ['Complete a new anti-spam verification.'] },
+        }, 400);
+      }
+      console.error('[partner-application-submit] ALTCHA replay check failed', challengeError);
+      return json({ error: 'Anti-spam verification could not be confirmed. Please try again.' }, 500);
+    }
+    const { error: cleanupError } = await service.from('altcha_challenges')
+      .delete()
+      .lt('expires_at', new Date().toISOString());
+    if (cleanupError) console.error('[partner-application-submit] ALTCHA cleanup failed', cleanupError);
 
     let logoUrl: string | null = null;
     if (body.logoBase64) {

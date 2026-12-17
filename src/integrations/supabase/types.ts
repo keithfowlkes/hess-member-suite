@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      altcha_challenges: {
+        Row: {
+          created_at: string
+          expires_at: string
+          nonce: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          nonce: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          nonce?: string
+        }
+        Relationships: []
+      }
       arctic_pricing_requests: {
         Row: {
           address_line_1: string | null

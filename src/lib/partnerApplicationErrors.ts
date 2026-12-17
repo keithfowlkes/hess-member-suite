@@ -31,6 +31,7 @@ export function partnerApplicationErrorTarget(
     institutionReferences: { id: 'add-reference', label: 'Institution references' },
     documents: { id: 'application-documents', label: 'Documents & Resources' },
     pricing: { id: 'pricing-document', label: 'HESS Discount Pricing Structure' },
+    altcha: { id: 'altcha-verification', label: 'Anti-spam verification' },
   };
   return groups[String(field)] ?? { id: field === 'logoBase64' ? 'logo' : String(field), label: labels[String(field)] ?? String(field) };
 }
