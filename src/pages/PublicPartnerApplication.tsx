@@ -3,7 +3,11 @@ import 'altcha';
 import type {} from 'altcha/types/react';
 import { partnerApplicationErrorTarget } from '@/lib/partnerApplicationErrors';
 import coalitionLogo from '@/assets/coalition-college-cost-savings.png.asset.json';
-import { CheckCircle2, FileText, GraduationCap, Loader2, Plus, Trash2, Upload } from 'lucide-react';
+import {
+  ArrowRight, Building2, CheckCircle2, ClipboardList, FileCheck2, FileText, GraduationCap,
+  Loader2, Mail, MessageSquare, Plus, ShieldCheck, Sparkles, Trash2, Upload, UserRound, UsersRound,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { partnerApplicationSchema } from '@/lib/partnerApplicationValidation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -53,6 +57,34 @@ const readBase64 = (file: File) =>
     reader.onerror = () => reject(new Error('The logo could not be read.'));
     reader.readAsDataURL(file);
   });
+
+interface ApplicationSectionProps {
+  step: string;
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}
+
+function ApplicationSection({ step, icon: Icon, title, description, children }: ApplicationSectionProps) {
+  return (
+    <Card className="overflow-hidden rounded-2xl border-border/70 shadow-sm hover:shadow-md">
+      <CardHeader className="border-b border-border/70 bg-muted/40 p-5 sm:p-6">
+        <div className="flex items-start gap-4">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Icon className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Section {step}</p>
+            <CardTitle className="text-xl">{title}</CardTitle>
+            {description && <CardDescription className="leading-relaxed">{description}</CardDescription>}
+          </div>
+        </div>
+      </CardHeader>
+      {children}
+    </Card>
+  );
+}
 
 export default function PublicPartnerApplication() {
   const [companyName, setCompanyName] = useState('');
@@ -244,46 +276,73 @@ export default function PublicPartnerApplication() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-6 px-4 py-4">
-          <img
-            src="/lovable-uploads/06437c29-40c8-489a-b779-616d8fc6ab04.png"
-            alt="HESS Consortium"
-            className="h-[60px] w-auto shrink-0 object-contain"
-          />
-          <img
-            src={coalitionLogo.url}
-            alt="Coalition for College Cost Savings"
-            className="h-[60px] w-auto shrink-0 object-contain"
-          />
+    <div className="min-h-screen bg-muted/30">
+      <header className="border-b border-border/70 bg-card/95">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-5 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center gap-6">
+            <img
+              src="/lovable-uploads/06437c29-40c8-489a-b779-616d8fc6ab04.png"
+              alt="HESS Consortium"
+              className="h-[60px] w-auto shrink-0 object-contain"
+            />
+            <img
+              src={coalitionLogo.url}
+              alt="Coalition for College Cost Savings"
+              className="h-[60px] w-auto shrink-0 object-contain"
+            />
+          </div>
+          <p className="hidden text-sm font-medium text-muted-foreground md:block">Partnership application</p>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
         {submitted ? (
-          <Card>
-            <CardHeader className="items-center text-center">
-              <CheckCircle2 className="h-12 w-12 text-primary" />
-              <CardTitle>Application received</CardTitle>
-              <CardDescription>
-                Thank you. Your information for {companyName.trim()} has been sent to the HESS Consortium
-                administrators for review. A decision will be emailed to {submitterEmail.trim()}.
-              </CardDescription>
+          <Card className="mx-auto mt-8 max-w-2xl overflow-hidden rounded-3xl border-primary/15 py-8 shadow-lg">
+            <CardHeader className="items-center gap-4 text-center">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
+                <CheckCircle2 className="h-11 w-11 text-primary" />
+              </div>
+              <div className="space-y-3">
+                <CardTitle className="text-3xl">Application received</CardTitle>
+                <CardDescription className="max-w-lg text-base leading-relaxed">
+                  Thank you. Your information for {companyName.trim()} has been sent to the HESS Consortium
+                  administrators for review. A decision will be emailed to {submitterEmail.trim()}.
+                </CardDescription>
+              </div>
+              <div className="mt-2 flex items-center gap-2 rounded-full bg-muted px-4 py-2 text-sm text-muted-foreground">
+                <Mail className="h-4 w-4 text-primary" /> Watch your inbox for our decision
+              </div>
             </CardHeader>
           </Card>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="space-y-6">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground">HESS / Coalition Business Partner Application</h1>
-              <p className="mt-2 text-muted-foreground">
-                Tell us about your company. HESS Consortium administrators review every application before a
-                partner is listed. All fields are required except Comments.
-              </p>
-            </div>
+          <>
+            <section className="relative overflow-hidden rounded-3xl border border-primary/10 bg-primary px-6 py-9 text-primary-foreground shadow-lg sm:px-10 sm:py-12">
+              <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-secondary/15" aria-hidden="true" />
+              <div className="absolute -bottom-24 right-1/3 h-48 w-48 rounded-full bg-primary-foreground/5" aria-hidden="true" />
+              <div className="relative max-w-3xl">
+                <div className="inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-secondary-foreground">
+                  <Sparkles className="h-3.5 w-3.5" /> Partner with HESS
+                </div>
+                <h1 className="mt-5 text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+                  HESS / Coalition <span className="text-secondary">Business Partner Application</span>
+                </h1>
+                <p className="mt-5 max-w-2xl text-base leading-relaxed text-primary-foreground/80 sm:text-lg">
+                  Tell us about your company and how you support higher education. HESS Consortium administrators
+                  review every application before a partner is listed.
+                </p>
+                <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-sm text-primary-foreground/90">
+                  <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-secondary" />Admin-reviewed applications</span>
+                  <span className="flex items-center gap-2"><GraduationCap className="h-4 w-4 text-secondary" />Higher education focused</span>
+                  <span className="flex items-center gap-2"><Mail className="h-4 w-4 text-secondary" />Decision delivered by email</span>
+                </div>
+                <p className="mt-6 text-sm text-primary-foreground/70">All fields are required except Comments.</p>
+              </div>
+            </section>
 
+            <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+              <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-6">
             {Object.values(errors).some(Boolean) && (
-              <div ref={errorSummary} tabIndex={-1} role="alert" aria-label="Fields needing attention" className="rounded-md border border-destructive bg-destructive/10 p-4 focus:outline-none focus:ring-2 focus:ring-destructive">
+              <div ref={errorSummary} tabIndex={-1} role="alert" aria-label="Fields needing attention" className="rounded-2xl border border-destructive bg-destructive/10 p-5 shadow-sm focus:outline-none focus:ring-2 focus:ring-destructive">
                 <h2 className="font-semibold text-destructive">Please complete or correct these fields:</h2>
                 <p className="mt-1 text-sm">Select a field below to go directly to it.</p>
                 <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -298,12 +357,13 @@ export default function PublicPartnerApplication() {
               </div>
             )}
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Company information</CardTitle>
-                <CardDescription>This is what members will see on your partner listing.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
+            <ApplicationSection
+              step="01"
+              icon={Building2}
+              title="Company information"
+              description="This is what members will see on your partner listing."
+            >
+              <CardContent className="space-y-5 p-5 sm:p-6">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="companyName">Company name *</Label>
@@ -341,31 +401,32 @@ export default function PublicPartnerApplication() {
                 </div>
                 <div className="space-y-2">
                   <Label>Partnership type you are applying for *</Label>
-                  <RadioGroup id="requestedLevel" tabIndex={-1} {...errorProps('requestedLevel')} aria-required="true" value={requestedLevel} onValueChange={(value) => setRequestedLevel(value as typeof requestedLevel)} className="gap-2">
-                    <div className="flex items-center gap-2">
+                  <RadioGroup id="requestedLevel" tabIndex={-1} {...errorProps('requestedLevel')} aria-required="true" value={requestedLevel} onValueChange={(value) => setRequestedLevel(value as typeof requestedLevel)} className="grid gap-3 sm:grid-cols-3">
+                    <Label htmlFor="level-contract" className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background p-3 text-sm font-normal transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                       <RadioGroupItem value="contract_partner" id="level-contract" />
-                      <Label htmlFor="level-contract" className="font-normal">{PARTNER_LEVEL_LABELS.contract_partner}</Label>
-                    </div>
-                    <div className="flex items-center gap-2">
+                      {PARTNER_LEVEL_LABELS.contract_partner}
+                    </Label>
+                    <Label htmlFor="level-affiliate" className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background p-3 text-sm font-normal transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                       <RadioGroupItem value="affiliate" id="level-affiliate" />
-                      <Label htmlFor="level-affiliate" className="font-normal">{PARTNER_LEVEL_LABELS.affiliate}</Label>
-                    </div>
-                    <div className="flex items-center gap-2">
+                      {PARTNER_LEVEL_LABELS.affiliate}
+                    </Label>
+                    <Label htmlFor="level-unsure" className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background p-3 text-sm font-normal transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                       <RadioGroupItem value="unsure" id="level-unsure" />
-                      <Label htmlFor="level-unsure" className="font-normal">Not sure yet</Label>
-                    </div>
+                      Not sure yet
+                    </Label>
                   </RadioGroup>
                   {fieldError('requestedLevel')}
                 </div>
               </CardContent>
-            </Card>
+            </ApplicationSection>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Your details</CardTitle>
-                <CardDescription>We email the decision on your application to this address.</CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-4 sm:grid-cols-2">
+            <ApplicationSection
+              step="02"
+              icon={UserRound}
+              title="Your details"
+              description="We email the decision on your application to this address."
+            >
+              <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
                 <div className="space-y-1">
                   <Label htmlFor="submitterName">Your name *</Label>
                   <Input required id="submitterName" {...errorProps('submitterName')} value={submitterName} maxLength={120} autoComplete="name" onChange={(e) => setSubmitterName(e.target.value)} />
@@ -387,18 +448,17 @@ export default function PublicPartnerApplication() {
                     {fieldError('submitterPhone')}
                 </div>
               </CardContent>
-            </Card>
+            </ApplicationSection>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Partner contacts</CardTitle>
-                <CardDescription>
-                  Add at least one complete partner contact for members to reach on your listing.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
+            <ApplicationSection
+              step="03"
+              icon={UsersRound}
+              title="Partner contacts"
+              description="Add at least one complete partner contact for members to reach on your listing."
+            >
+              <CardContent className="space-y-4 p-5 sm:p-6">
                 {contacts.map((contact, index) => (
-                  <div key={index} className="grid items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-2">
+                  <div key={index} className="grid items-end gap-3 rounded-xl border border-border/80 bg-muted/20 p-4 sm:grid-cols-2">
                     <div className="flex-1 space-y-1"><Input required id={`contact-${index}-name`} {...errorProps(`contact-${index}-name`)} aria-label={`Contact ${index + 1} name`} placeholder="Name" value={contact.name} maxLength={120} onChange={(e) => updateContact(index, { name: e.target.value })} />{fieldError(`contact-${index}-name`)}</div>
                     <div className="flex-1 space-y-1"><Input required id={`contact-${index}-title`} {...errorProps(`contact-${index}-title`)} aria-label={`Contact ${index + 1} title`} placeholder="Title" value={contact.title} maxLength={120} onChange={(e) => updateContact(index, { title: e.target.value })} />{fieldError(`contact-${index}-title`)}</div>
                     <div className="flex-1 space-y-1"><Input required id={`contact-${index}-email`} {...errorProps(`contact-${index}-email`)} aria-label={`Contact ${index + 1} email`} placeholder="Email" type="email" value={contact.email} maxLength={255} onChange={(e) => updateContact(index, { email: e.target.value })} />{fieldError(`contact-${index}-email`)}</div>
@@ -418,18 +478,16 @@ export default function PublicPartnerApplication() {
                   </Button>
                 )}
               </CardContent>
-            </Card>
+            </ApplicationSection>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" />Documents &amp; Resources</CardTitle>
-                <CardDescription>
-                  Share product sheets, service overviews, pricing information or other resources for members.
-                  Up to {MAX_PARTNER_APPLICATION_DOCUMENTS} files, 5 MB each and 15 MB total.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-1">
+            <ApplicationSection
+              step="04"
+              icon={FileText}
+              title="Documents & Resources"
+              description={`Share product sheets, service overviews, pricing information or other resources for members. Up to ${MAX_PARTNER_APPLICATION_DOCUMENTS} files, 5 MB each and 15 MB total.`}
+            >
+              <CardContent className="space-y-5 p-5 sm:p-6">
+                <div className="space-y-3 rounded-xl border border-dashed border-primary/30 bg-primary/5 p-4">
                   <Label htmlFor="pricing-document">HESS Discount Pricing Structure *</Label>
                   <p id="pricing-document-description" className="text-sm text-muted-foreground">
                     HESS seldom partners with companies that cannot give our members the best pricing available to private colleges and universities.
@@ -460,7 +518,7 @@ export default function PublicPartnerApplication() {
                   {fieldError('pricing-document')}
                 </div>
                 {documents.filter((document) => document.id !== PRICING_DOCUMENT_ID).map((document, index) => (
-                  <div key={document.id} className="space-y-3 rounded-md border border-border p-3">
+                  <div key={document.id} className="space-y-4 rounded-xl border border-border/80 bg-muted/20 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <p className="min-w-0 break-all text-sm text-muted-foreground">
                         {document.file.name} · {formatSize(document.file.size)}
@@ -503,7 +561,7 @@ export default function PublicPartnerApplication() {
                 {fieldError('application-documents')}
                 {fieldError('documents')}
                 {documents.length < MAX_PARTNER_APPLICATION_DOCUMENTS && (
-                  <div className="space-y-1">
+                  <div className="space-y-3 rounded-xl border border-dashed border-primary/30 bg-primary/5 p-4">
                     <Label htmlFor="application-documents">Upload additional supporting proposal and documentation.</Label>
                     <Input required={!documents.some((document) => document.id !== PRICING_DOCUMENT_ID)}
                       id="application-documents" {...errorProps('application-documents')}
@@ -521,19 +579,17 @@ export default function PublicPartnerApplication() {
                   </div>
                 )}
               </CardContent>
-            </Card>
+            </ApplicationSection>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2"><GraduationCap className="h-5 w-5 text-primary" />Current higher education institution references</CardTitle>
-                <CardDescription>
-                  Add colleges or universities that currently use your products or services and can speak with HESS members.
-                  At least one reference with complete contact details and notes is required.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
+            <ApplicationSection
+              step="05"
+              icon={GraduationCap}
+              title="Current higher education institution references"
+              description="Add colleges or universities that currently use your products or services and can speak with HESS members. At least one reference with complete contact details and notes is required."
+            >
+              <CardContent className="space-y-4 p-5 sm:p-6">
                 {references.map((reference, index) => (
-                  <div key={index} className="space-y-3 rounded-md border border-border p-3">
+                  <div key={index} className="space-y-4 rounded-xl border border-border/80 bg-muted/20 p-4">
                     <div className="flex items-end gap-2">
                       <div className="flex-1 space-y-1">
                         <Label htmlFor={`reference-institution-${index}`}>Institution name *</Label>
@@ -574,16 +630,20 @@ export default function PublicPartnerApplication() {
                   </Button>
                 )}
               </CardContent>
-            </Card>
+            </ApplicationSection>
 
-            <Card>
-              <CardHeader><CardTitle>Comments (optional)</CardTitle></CardHeader>
-              <CardContent className="space-y-1">
+            <ApplicationSection
+              step="06"
+              icon={MessageSquare}
+              title="Comments (optional)"
+              description="Share anything else you would like HESS to know."
+            >
+              <CardContent className="space-y-2 p-5 sm:p-6">
                 <Label htmlFor="comments">Comments (optional)</Label>
                 <Textarea id="comments" {...errorProps('comments')} rows={4} value={comments} maxLength={3000} placeholder="Anything else you would like HESS to know." onChange={(event) => setComments(event.target.value)} />
                 {fieldError('comments')}
               </CardContent>
-            </Card>
+            </ApplicationSection>
 
             {/* Hidden from people; automated form-fillers complete it and are ignored. */}
             <div className="hidden" aria-hidden="true">
@@ -591,12 +651,13 @@ export default function PublicPartnerApplication() {
               <input id="fax" name="fax" tabIndex={-1} autoComplete="off" value={fax} onChange={(e) => setFax(e.target.value)} />
             </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Anti-spam verification *</CardTitle>
-                <CardDescription>Complete this verification before submitting your application.</CardDescription>
-              </CardHeader>
-              <CardContent>
+            <ApplicationSection
+              step="07"
+              icon={ShieldCheck}
+              title="Anti-spam verification *"
+              description="Complete this verification before submitting your application."
+            >
+              <CardContent className="p-5 sm:p-6">
                 <div
                   id="altcha-verification"
                   tabIndex={-1}
@@ -615,7 +676,7 @@ export default function PublicPartnerApplication() {
                   {fieldError('altcha')}
                 </div>
               </CardContent>
-            </Card>
+            </ApplicationSection>
 
             {formError && (
               <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -623,13 +684,70 @@ export default function PublicPartnerApplication() {
               </p>
             )}
 
-            <Button type="submit" size="lg" disabled={submitting} className="w-full sm:w-auto">
-              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Submit application
-            </Button>
-          </form>
+            <div className="rounded-2xl border border-primary/15 bg-primary/5 p-5 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
+              <div className="mb-4 sm:mb-0">
+                <p className="font-semibold text-foreground">Ready for review?</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Submit your application and we’ll email the decision to your listed address.</p>
+              </div>
+              <Button type="submit" variant="premium" size="xl" disabled={submitting} className="w-full shrink-0 rounded-xl sm:w-auto">
+                {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
+                Submit application
+              </Button>
+            </div>
+              </form>
+
+              <aside className="space-y-5 lg:sticky lg:top-6">
+                <Card className="rounded-2xl border-border/70 shadow-sm">
+                  <CardHeader className="p-5 pb-3">
+                    <CardTitle className="flex items-center gap-2 text-lg"><ClipboardList className="h-5 w-5 text-primary" />How it works</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-5 p-5 pt-2">
+                    {[
+                      ['1', 'Submit your profile', 'Tell us about your company, contacts and higher education experience.'],
+                      ['2', 'HESS reviews your information', 'Administrators review your pricing, documents and references.'],
+                      ['3', 'Receive a decision by email', 'We’ll contact you at the email address provided above.'],
+                    ].map(([number, title, description]) => (
+                      <div key={number} className="flex gap-3">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{number}</span>
+                        <div>
+                          <p className="text-sm font-semibold">{title}</p>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+
+                <Card className="rounded-2xl border-border/70 shadow-sm">
+                  <CardHeader className="p-5 pb-3">
+                    <CardTitle className="flex items-center gap-2 text-lg"><FileCheck2 className="h-5 w-5 text-primary" />Have these ready</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-5 pt-2">
+                    <ul className="space-y-3 text-sm text-muted-foreground">
+                      {['Company logo', 'HESS discount pricing structure', 'Supporting proposal or documentation', 'A current higher education reference'].map((item) => (
+                        <li key={item} className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{item}
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+
+                <div className="flex gap-3 rounded-2xl bg-primary/5 p-4 text-sm text-muted-foreground">
+                  <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
+                  <p className="leading-relaxed">HESS administrators review your information before any partner listing is published.</p>
+                </div>
+              </aside>
+            </div>
+          </>
         )}
       </main>
+
+      <footer className="border-t border-border/70 py-6">
+        <p className="px-4 text-center text-xs text-muted-foreground">
+          Copyright {new Date().getFullYear()} HESS Consortium. Business partner applications are reviewed before publication.
+        </p>
+      </footer>
     </div>
   );
 }
