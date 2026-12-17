@@ -12,6 +12,7 @@ import { partnerApplicationSchema } from '@/lib/partnerApplicationValidation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
@@ -337,9 +338,67 @@ export default function PublicPartnerApplication() {
                 </div>
                 <p className="mt-6 text-sm text-primary-foreground/70">All fields are required except Comments.</p>
               </div>
+              <div className="relative mt-6 flex justify-end">
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button type="button" variant="secondary" className="h-auto whitespace-normal rounded-xl px-4 py-3 text-left">
+                      <ClipboardList className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                      How it works & what to have ready
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-2xl rounded-2xl">
+                    <DialogHeader>
+                      <DialogTitle>Application guide</DialogTitle>
+                      <DialogDescription>Learn how the review works and what to prepare before applying.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-5">
+                <Card className="rounded-2xl border-border/70 shadow-sm">
+                  <CardHeader className="p-5 pb-3">
+                    <CardTitle className="flex items-center gap-2 text-lg"><ClipboardList className="h-5 w-5 text-primary" />How it works</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-5 p-5 pt-2">
+                    {[
+                      ['1', 'Submit your profile', 'Tell us about your company, contacts and higher education experience.'],
+                      ['2', 'HESS reviews your information', 'Administrators review your pricing, documents and references.'],
+                      ['3', 'Receive a decision by email', 'We’ll contact you at the email address provided above.'],
+                    ].map(([number, title, description]) => (
+                      <div key={number} className="flex gap-3">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{number}</span>
+                        <div>
+                          <p className="text-sm font-semibold">{title}</p>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+
+                <Card className="rounded-2xl border-border/70 shadow-sm">
+                  <CardHeader className="p-5 pb-3">
+                    <CardTitle className="flex items-center gap-2 text-lg"><FileCheck2 className="h-5 w-5 text-primary" />Have these ready</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-5 pt-2">
+                    <ul className="space-y-3 text-sm text-muted-foreground">
+                      {['Company logo', 'HESS discount pricing structure', 'Supporting proposal or documentation', 'A current higher education reference'].map((item) => (
+                        <li key={item} className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{item}
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+
+                <div className="flex gap-3 rounded-2xl bg-primary/5 p-4 text-sm text-muted-foreground">
+                  <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
+                  <p className="leading-relaxed">HESS administrators review your information before any partner listing is published.</p>
+                </div>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
             </section>
 
-            <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="mt-8">
               <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-6">
             {Object.values(errors).some(Boolean) && (
               <div ref={errorSummary} tabIndex={-1} role="alert" aria-label="Fields needing attention" className="rounded-2xl border border-destructive bg-destructive/10 p-5 shadow-sm focus:outline-none focus:ring-2 focus:ring-destructive">
@@ -696,48 +755,7 @@ export default function PublicPartnerApplication() {
             </div>
               </form>
 
-              <aside className="space-y-5 lg:sticky lg:top-6">
-                <Card className="rounded-2xl border-border/70 shadow-sm">
-                  <CardHeader className="p-5 pb-3">
-                    <CardTitle className="flex items-center gap-2 text-lg"><ClipboardList className="h-5 w-5 text-primary" />How it works</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-5 p-5 pt-2">
-                    {[
-                      ['1', 'Submit your profile', 'Tell us about your company, contacts and higher education experience.'],
-                      ['2', 'HESS reviews your information', 'Administrators review your pricing, documents and references.'],
-                      ['3', 'Receive a decision by email', 'We’ll contact you at the email address provided above.'],
-                    ].map(([number, title, description]) => (
-                      <div key={number} className="flex gap-3">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{number}</span>
-                        <div>
-                          <p className="text-sm font-semibold">{title}</p>
-                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
 
-                <Card className="rounded-2xl border-border/70 shadow-sm">
-                  <CardHeader className="p-5 pb-3">
-                    <CardTitle className="flex items-center gap-2 text-lg"><FileCheck2 className="h-5 w-5 text-primary" />Have these ready</CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-5 pt-2">
-                    <ul className="space-y-3 text-sm text-muted-foreground">
-                      {['Company logo', 'HESS discount pricing structure', 'Supporting proposal or documentation', 'A current higher education reference'].map((item) => (
-                        <li key={item} className="flex items-start gap-2">
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{item}
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
-
-                <div className="flex gap-3 rounded-2xl bg-primary/5 p-4 text-sm text-muted-foreground">
-                  <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
-                  <p className="leading-relaxed">HESS administrators review your information before any partner listing is published.</p>
-                </div>
-              </aside>
             </div>
           </>
         )}
