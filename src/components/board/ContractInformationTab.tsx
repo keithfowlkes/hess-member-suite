@@ -1,10 +1,24 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, Copy, ExternalLink } from 'lucide-react';
+import { Building2, Copy, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PartnerAdminDialog } from '@/components/partners/PartnerAdminDialog';
 import { PartnerApplicationsPanel } from '@/components/partners/PartnerApplicationsPanel';
-import { useBusinessPartners, type BusinessPartner } from '@/hooks/useBusinessPartners';
+import { useAuth } from '@/hooks/useAuth';
+import { useBusinessPartners, useDeleteBusinessPartner, type BusinessPartner } from '@/hooks/useBusinessPartners';
 import { usePartnershipLevels } from '@/hooks/usePartnershipLevels';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -16,7 +30,18 @@ import {
 
 const SECTION_CLASS = 'rounded-lg border bg-card px-4 sm:px-6';
 
-function PartnerSection({ kind, partners }: { kind: PartnerLevelKind; partners: BusinessPartner[] }) {
+function PartnerSection({
+  kind,
+  partners,
+  canManage,
+  onEdit,
+}: {
+  kind: PartnerLevelKind;
+  partners: BusinessPartner[];
+  canManage: boolean;
+  onEdit: (partner: BusinessPartner) => void;
+}) {
+  const deletePartner = useDeleteBusinessPartner();
   const title = kind === 'contract_partner' ? 'Business Contract Partners' : 'Business Affiliates';
   return (
     <AccordionItem value={kind} className={SECTION_CLASS}>
@@ -26,6 +51,7 @@ function PartnerSection({ kind, partners }: { kind: PartnerLevelKind; partners: 
       <AccordionContent className="pb-6">
         <p className="mb-4 text-sm text-muted-foreground">
           Current partners listed at the {PARTNER_LEVEL_LABELS[kind]} level.
+          {canManage ? ' Administrators can edit or remove these approved listings.' : ''}
         </p>
         {partners.length === 0 ? (
           <p className="text-sm text-muted-foreground">No partners are listed at this level.</p>
@@ -37,6 +63,7 @@ function PartnerSection({ kind, partners }: { kind: PartnerLevelKind; partners: 
                   <TableHead>Partner</TableHead>
                   <TableHead className="min-w-[240px]">Description</TableHead>
                   <TableHead>Website</TableHead>
+                  {canManage && <TableHead className="w-[170px] text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -62,6 +89,53 @@ function PartnerSection({ kind, partners }: { kind: PartnerLevelKind; partners: 
                         </a>
                       ) : '—'}
                     </TableCell>
+                    {canManage && (
+                      <TableCell>
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label={`Edit ${partner.name}`}
+                            onClick={() => onEdit(partner)}
+                          >
+                            <Pencil className="mr-1 h-4 w-4" />
+                            Edit
+                          </Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive hover:text-destructive"
+                                aria-label={`Delete ${partner.name}`}
+                                disabled={deletePartner.isPending}
+                              >
+                                <Trash2 className="mr-1 h-4 w-4" />
+                                Delete
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Delete partner listing</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Remove &quot;{partner.name}&quot; and its contacts, documents and references from the partner listings?
+                                  The approved application remains in application history. This cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                  onClick={() => deletePartner.mutate(partner.id)}
+                                >
+                                  Delete listing
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -75,6 +149,8 @@ function PartnerSection({ kind, partners }: { kind: PartnerLevelKind; partners: 
 
 export function ContractInformationTab() {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
+  const [editing, setEditing] = useState<BusinessPartner | null>(null);
   const { data: partners = [], isLoading: partnersLoading } = useBusinessPartners();
   const { data: levels = [], isLoading: levelsLoading } = usePartnershipLevels();
   const groups = groupPartnersByLevelKind(partners, levels);
@@ -121,8 +197,8 @@ export function ContractInformationTab() {
           </div>
         ) : (
           <>
-            <PartnerSection kind="contract_partner" partners={groups.contract_partner} />
-            <PartnerSection kind="affiliate" partners={groups.affiliate} />
+            <PartnerSection kind="contract_partner" partners={groups.contract_partner} canManage={isAdmin} onEdit={setEditing} />
+            <PartnerSection kind="affiliate" partners={groups.affiliate} canManage={isAdmin} onEdit={setEditing} />
           </>
         )}
 
@@ -150,6 +226,15 @@ export function ContractInformationTab() {
           </AccordionContent>
         </AccordionItem>
       </Accordion>
+
+      {editing && (
+        <PartnerAdminDialog
+          key={editing.id}
+          open
+          onOpenChange={(open) => { if (!open) setEditing(null); }}
+          partner={editing}
+        />
+      )}
     </div>
   );
 }
