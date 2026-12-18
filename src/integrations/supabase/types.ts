@@ -3468,6 +3468,19 @@ export type Database = {
         Returns: Json
       }
       get_board_activity_summary: { Args: { _user_id: string }; Returns: Json }
+      get_board_member_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cohorts: string[]
+          email: string
+          first_name: string
+          last_name: string
+          organization: string
+          phone: string
+          primary_contact_title: string
+          user_id: string
+        }[]
+      }
       get_board_member_revenue_summary: {
         Args: Record<PropertyKey, never>
         Returns: Json
