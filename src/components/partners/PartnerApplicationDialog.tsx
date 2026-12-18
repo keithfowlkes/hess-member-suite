@@ -62,7 +62,7 @@ export function PartnerApplicationDialog({ open, onOpenChange, application, read
   const [level, setLevel] = useState<PartnerLevelKind>(
     application?.approved_level ?? application?.requested_level ?? 'affiliate',
   );
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(application?.admin_note ?? '');
   const [notify, setNotify] = useState(true);
 
   const approved = application?.status === 'approved';
@@ -202,6 +202,14 @@ export function PartnerApplicationDialog({ open, onOpenChange, application, read
             <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
               <span className="font-medium">Requested partnership level:</span> {PARTNER_LEVEL_LABELS[application.requested_level]}
             </p>
+          )}
+          {readOnly && application?.status === 'declined' && (
+            <section className="space-y-1 rounded-md border border-destructive/20 bg-destructive/5 p-4" aria-label="Decline reason">
+              <h3 className="text-sm font-semibold text-foreground">Decline reason</h3>
+              <p className="whitespace-pre-wrap break-words text-sm text-foreground">
+                {application.admin_note || 'No reason was recorded for this decision.'}
+              </p>
+            </section>
           )}
           <section className="space-y-3">
             <h3 className="text-sm font-semibold text-foreground">Company</h3>
@@ -396,8 +404,19 @@ export function PartnerApplicationDialog({ open, onOpenChange, application, read
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="app-note">Brief explanation for the submitter (optional)</Label>
-                <Textarea id="app-note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Included in the email to the submitter." />
+                <Label htmlFor="app-note">Decision explanation or decline reason (optional)</Label>
+                <Textarea
+                  id="app-note"
+                  rows={3}
+                  maxLength={1000}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="For a decline, briefly explain why the application was declined."
+                  aria-describedby="app-note-help"
+                />
+                <p id="app-note-help" className="text-xs text-muted-foreground">
+                  Saved with the application for admins and board members, and included in the decision email.
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <Checkbox id="app-notify" checked={notify} onCheckedChange={(value) => setNotify(value === true)} />
