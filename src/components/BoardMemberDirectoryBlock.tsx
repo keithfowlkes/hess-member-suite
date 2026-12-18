@@ -1,4 +1,4 @@
-import { ArrowRight, Landmark, Mail, Phone } from 'lucide-react';
+import { ArrowRight, Landmark, Mail } from 'lucide-react';
 import { useBoardMemberDirectory } from '@/hooks/useBoardMemberDirectory';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,9 +53,8 @@ export function BoardMemberDirectoryBlock() {
                   <div className="flex flex-wrap gap-2">{member.cohorts.map((cohort) => <Badge key={cohort} variant="secondary">{cohort}</Badge>)}</div>
                 ) : <p className="text-sm text-muted-foreground">No cohort leadership assigned.</p>}
               </div>
-              <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+              <div className="mt-4 text-sm">
                 <div className="flex min-w-0 items-start gap-2"><Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{member.email ? <a href={`mailto:${member.email}`} className="break-all text-primary hover:underline">{member.email}</a> : <span className="text-muted-foreground">Email not provided.</span>}</div>
-                <div className="flex min-w-0 items-start gap-2"><Phone className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{member.phone ? <a href={`tel:${member.phone}`} className="break-words text-primary hover:underline">{member.phone}</a> : <span className="text-muted-foreground">Phone not provided.</span>}</div>
               </div>
             </article>
           ))}
