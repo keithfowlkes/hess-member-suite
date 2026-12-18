@@ -147,10 +147,8 @@ export default function ResearchDashboard() {
                 </div>
               </div>
 
-              <BoardMemberDirectoryBlock />
-
               {/* Statistics Cards Skeleton */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Card className="bg-[#f1f2e4]">
                   <CardHeader className="pb-2">
                     <Skeleton className="h-4 w-40" />
@@ -167,6 +165,7 @@ export default function ResearchDashboard() {
                     <Skeleton className="h-8 w-24" />
                   </CardContent>
                 </Card>
+                <BoardMemberDirectoryBlock />
               </div>
 
               {/* Search, State Filter and View Toggle Skeleton */}
@@ -213,10 +212,8 @@ export default function ResearchDashboard() {
               </Button>
             </div>
 
-            <BoardMemberDirectoryBlock />
-
             {/* Statistics Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="bg-[#f1f2e4]">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Total Member Organizations</CardTitle>
@@ -237,6 +234,7 @@ export default function ResearchDashboard() {
                   </div>
                 </CardContent>
               </Card>
+              <BoardMemberDirectoryBlock />
             </div>
 
             {/* Search, State Filter and View Toggle */}
