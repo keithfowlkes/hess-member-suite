@@ -168,16 +168,15 @@ export function PartnerApplicationsPanel({ readOnly = false, hideHeading = false
                     {application.decision_emailed_at
                       ? `Submitter emailed ${formatDate(application.decision_emailed_at)}`
                       : 'Submitter not emailed'}
-                    {application.status === 'approved' && application.admin_note ? ` · Note: ${application.admin_note}` : ''}
                   </p>
                 )}
-                {application.status === 'declined' && application.admin_note && (
-                  <p className="mt-2 whitespace-pre-wrap break-words rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-foreground">
-                    <span className="font-medium">Decline reason: </span>{application.admin_note}
+                {(application.status === 'approved' || application.status === 'declined') && application.admin_note && (
+                  <p className={`mt-2 whitespace-pre-wrap break-words rounded-md border px-3 py-2 text-sm text-foreground ${application.status === 'declined' ? 'border-destructive/20 bg-destructive/5' : 'border-primary/20 bg-primary/5'}`}>
+                    <span className="font-medium">{application.status === 'approved' ? 'Approval reason: ' : 'Decline reason: '}</span>{application.admin_note}
                   </p>
                 )}
               </div>
-              {readOnly && (isPendingPartnerApplication(application.status) || application.status === 'declined') && (
+              {readOnly && (
                 <div className="flex shrink-0 items-center">
                   <Button
                     variant="outline"

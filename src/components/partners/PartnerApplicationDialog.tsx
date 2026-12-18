@@ -38,6 +38,24 @@ interface Props {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function ReadOnlyField({ label, value, emptyText = 'Not provided' }: { label: string; value?: string | null; emptyText?: string }) {
+  return (
+    <div className="min-w-0 space-y-1">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{value?.trim() || emptyText}</p>
+    </div>
+  );
+}
+
+function ReadOnlySection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-lg border border-border bg-card p-4">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
 export function PartnerApplicationDialog({ open, onOpenChange, application, readOnly = false }: Props) {
   const { toast } = useToast();
   const save = useSavePartnerApplication();
@@ -182,6 +200,136 @@ export function PartnerApplicationDialog({ open, onOpenChange, application, read
       setDownloading(null);
     }
   };
+
+  if (readOnly && application) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Review {application.company_name}</DialogTitle>
+            <DialogDescription>
+              All submitted application details are shown below as formatted text. This view is read-only.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5">
+            <div className="grid gap-4 rounded-lg border border-border bg-muted/30 p-4 sm:grid-cols-2">
+              <ReadOnlyField
+                label="Requested partnership level"
+                value={application.requested_level ? PARTNER_LEVEL_LABELS[application.requested_level] : null}
+              />
+              {application.status === 'approved' && (
+                <ReadOnlyField
+                  label="Approved partnership level"
+                  value={application.approved_level ? PARTNER_LEVEL_LABELS[application.approved_level] : null}
+                />
+              )}
+            </div>
+
+            {(application.status === 'approved' || application.status === 'declined') && (
+              <section
+                className={`space-y-2 rounded-lg border p-4 ${application.status === 'declined' ? 'border-destructive/20 bg-destructive/5' : 'border-primary/20 bg-primary/5'}`}
+                aria-label={application.status === 'approved' ? 'Approval reason' : 'Decline reason'}
+              >
+                <h3 className="text-sm font-semibold text-foreground">
+                  {application.status === 'approved' ? 'Approval reason' : 'Decline reason'}
+                </h3>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+                  {application.admin_note || 'No reason was recorded for this decision.'}
+                </p>
+              </section>
+            )}
+
+            <ReadOnlySection title="Company">
+              {application.logo_url && (
+                <img src={application.logo_url} alt="Submitted logo" className="h-14 w-28 rounded border border-border object-contain" />
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ReadOnlyField label="Company name" value={application.company_name} />
+                <ReadOnlyField label="Website" value={application.website_url} />
+                <ReadOnlyField label="Categories" value={application.categories.join(', ')} />
+                <ReadOnlyField label="Short description" value={application.short_description} />
+              </div>
+              <ReadOnlyField label="Full description" value={application.description} />
+              <ReadOnlyField label="Offer for HESS members" value={application.member_offer} />
+            </ReadOnlySection>
+
+            <ReadOnlySection title="Submitted by">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ReadOnlyField label="Name" value={application.submitter_name} />
+                <ReadOnlyField label="Title" value={application.submitter_title} />
+                <ReadOnlyField label="Email" value={application.submitter_email} />
+                <ReadOnlyField label="Phone" value={application.submitter_phone} />
+              </div>
+            </ReadOnlySection>
+
+            <ReadOnlySection title="Partner contacts for the listing">
+              {contacts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None added — the submitter will be listed as the contact.</p>
+              ) : (
+                contacts.map((contact, index) => (
+                  <div key={index} className="grid gap-4 rounded-md bg-muted/30 p-4 sm:grid-cols-2">
+                    <ReadOnlyField label={`Contact ${index + 1} name`} value={contact.name} />
+                    <ReadOnlyField label="Title" value={contact.title} />
+                    <ReadOnlyField label="Email" value={contact.email} />
+                    <ReadOnlyField label="Phone" value={contact.phone} />
+                  </div>
+                ))
+              )}
+            </ReadOnlySection>
+
+            <ReadOnlySection title="Documents & Resources">
+              {documents.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No documents submitted.</p>
+              ) : (
+                documents.map((document) => (
+                  <div key={document.file_path} className="space-y-4 rounded-md bg-muted/30 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="min-w-0 break-all text-xs text-muted-foreground">{document.file_name}</p>
+                      <Button type="button" variant="outline" size="sm" disabled={downloading === document.file_path} onClick={() => downloadDocument(document)}>
+                        <Download className="mr-1 h-4 w-4" />{downloading === document.file_path ? 'Preparing…' : 'Open'}
+                      </Button>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <ReadOnlyField label="Document title" value={document.title} />
+                      <ReadOnlyField label="Description" value={document.description} emptyText="No description provided" />
+                    </div>
+                  </div>
+                ))
+              )}
+            </ReadOnlySection>
+
+            <ReadOnlySection title="Current higher education institution references">
+              {references.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No institution references submitted.</p>
+              ) : (
+                references.map((reference, index) => (
+                  <div key={index} className="space-y-4 rounded-md bg-muted/30 p-4">
+                    <ReadOnlyField label={`Institution ${index + 1}`} value={reference.institution_name} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <ReadOnlyField label="Contact name" value={reference.contact_name} />
+                      <ReadOnlyField label="Contact title" value={reference.contact_title} />
+                      <ReadOnlyField label="Contact email" value={reference.contact_email} />
+                      <ReadOnlyField label="Contact phone" value={reference.contact_phone} />
+                    </div>
+                    <ReadOnlyField label="Reference notes" value={reference.notes} emptyText="No notes provided" />
+                  </div>
+                ))
+              )}
+            </ReadOnlySection>
+
+            <ReadOnlySection title="Comments">
+              <ReadOnlyField label="Applicant comments (optional)" value={application.comments} emptyText="No comments provided." />
+            </ReadOnlySection>
+          </div>
+
+          <div className="mt-6 flex justify-end">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
