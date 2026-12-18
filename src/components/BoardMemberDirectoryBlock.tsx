@@ -1,11 +1,18 @@
 import { ArrowRight, Landmark, Mail } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { useBoardMemberDirectory } from '@/hooks/useBoardMemberDirectory';
+import { filterBoardDirectoryByCohort, getBoardDirectoryCohorts } from '@/lib/boardDirectory';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export function BoardMemberDirectoryBlock() {
   const { data: members = [], isLoading, isError, refetch } = useBoardMemberDirectory();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const cohort = searchParams.get('boardCohort') ?? '';
+  const cohorts = getBoardDirectoryCohorts(members);
+  const filteredMembers = filterBoardDirectoryByCohort(members, cohort);
 
   if (isError) {
     return (
@@ -37,12 +44,30 @@ export function BoardMemberDirectoryBlock() {
       </DialogTrigger>
 
       <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col overflow-hidden">
-        <DialogHeader className="shrink-0 pr-6">
-          <DialogTitle>HESS Board Member Directory</DialogTitle>
-          <DialogDescription>{members.length} board members — cohort leadership and contact information.</DialogDescription>
+        <DialogHeader className="shrink-0 pr-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:space-y-0">
+          <div className="space-y-1.5">
+            <DialogTitle>HESS Board Member Directory</DialogTitle>
+            <DialogDescription aria-live="polite">{cohort ? `${filteredMembers.length} of ${members.length}` : members.length} board members — cohort leadership and contact information.</DialogDescription>
+          </div>
+          <Select value={cohort ? `cohort:${cohort}` : 'all'} onValueChange={(value) => {
+            setSearchParams((previous) => {
+              const next = new URLSearchParams(previous);
+              if (value === 'all') next.delete('boardCohort');
+              else next.set('boardCohort', value.slice('cohort:'.length));
+              return next;
+            }, { replace: true });
+          }}>
+            <SelectTrigger aria-label="Filter by cohort led" className="w-full sm:w-52 sm:shrink-0">
+              <SelectValue placeholder="All cohorts" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All cohorts</SelectItem>
+              {cohorts.map((name) => <SelectItem key={name} value={`cohort:${name}`}>{name}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </DialogHeader>
         <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-2" role="region" aria-label="Board member details" tabIndex={0}>
-          {members.length === 0 ? <p className="py-6 text-center text-muted-foreground">No board members are currently listed.</p> : members.map((member) => (
+          {filteredMembers.length === 0 ? <p className="py-6 text-center text-muted-foreground">{cohort ? 'No board members lead this cohort.' : 'No board members are currently listed.'}</p> : filteredMembers.map((member) => (
             <article key={member.user_id} className="rounded-lg border bg-card p-4">
               <h3 className="text-base font-semibold">{[member.first_name, member.last_name].filter(Boolean).join(' ') || 'Name not provided'}</h3>
               {member.primary_contact_title && <p className="mt-1 text-sm text-muted-foreground">{member.primary_contact_title}</p>}
