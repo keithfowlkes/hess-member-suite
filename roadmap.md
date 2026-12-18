@@ -41,3 +41,9 @@
 - [x] Add optional bottom comments and show them in application review
 - [x] Require all other public fields on the form and submission service
 - [x] Verify required-field checks and complete submissions (mocked successful submission; live incomplete request rejected)
+
+## HESS Member Information board directory
+- [x] Secure board directory lookup limited to signed-in callers
+- [x] Count-only clickable top block and read-only cohort/contact details
+- [x] Simulated admin and member checks for details, scrolling, and closing
+- [ ] Live signed-in directory walkthrough — unavailable because this user-managed Supabase backend cannot mint a sandbox session

@@ -11,6 +11,7 @@ import { useMembers } from '@/hooks/useMembers';
 import { useOrganizationTotals } from '@/hooks/useOrganizationTotals';
 import { Search, Building2, Mail, Phone, MapPin, User, Grid3X3, List, RefreshCw } from 'lucide-react';
 import { MemberOrganizationDetailsModal } from '@/components/MemberOrganizationDetailsModal';
+import { BoardMemberDirectoryBlock } from '@/components/BoardMemberDirectoryBlock';
 
 
 export default function ResearchDashboard() {
@@ -146,6 +147,8 @@ export default function ResearchDashboard() {
                 </div>
               </div>
 
+              <BoardMemberDirectoryBlock />
+
               {/* Statistics Cards Skeleton */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Card className="bg-[#f1f2e4]">
@@ -209,6 +212,8 @@ export default function ResearchDashboard() {
                 Refresh
               </Button>
             </div>
+
+            <BoardMemberDirectoryBlock />
 
             {/* Statistics Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
